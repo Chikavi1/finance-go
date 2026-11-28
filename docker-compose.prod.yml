@@ -10,7 +10,9 @@ services:
     environment:
       - APP_ENV=${APP_ENV:-production}
       - SERVER_PORT=${SERVER_PORT:-8080}
-      - DATABASE_URL=${DATABASE_URL:?Configura DATABASE_URL con el PostgreSQL compartido}
+      # Coolify puede inyectar estas variables después del build. La API
+      # valida que no estén vacías cuando APP_ENV=production.
+      - DATABASE_URL=${DATABASE_URL:-}
       - DATABASE_AUTO_MIGRATE=${DATABASE_AUTO_MIGRATE:-false}
       - REDIS_HOST=redis
       - REDIS_PORT=6379
@@ -22,10 +24,10 @@ services:
       - SMTP_PASS=${SMTP_PASS:-}
       - SMTP_FROM=${SMTP_FROM:-}
       - REPORT_NOTIFICATION_EMAIL=${REPORT_NOTIFICATION_EMAIL:-}
-      - JWT_SECRET=${JWT_SECRET:?Configura un JWT_SECRET aleatorio para producción}
+      - JWT_SECRET=${JWT_SECRET:-}
       - JWT_ACCESS_EXPIRATION=${JWT_ACCESS_EXPIRATION:-24h}
-      - CORS_ALLOWED_ORIGINS=${CORS_ALLOWED_ORIGINS:?Configura CORS_ALLOWED_ORIGINS con el dominio del frontend}
-      - ENCRYPTION_KEY=${ENCRYPTION_KEY:?Configura ENCRYPTION_KEY y respáldala fuera del repositorio}
+      - CORS_ALLOWED_ORIGINS=${CORS_ALLOWED_ORIGINS:-}
+      - ENCRYPTION_KEY=${ENCRYPTION_KEY:-}
 
     depends_on:
       redis:
@@ -65,10 +67,10 @@ services:
       - "8090:8090"
     environment:
       - APP_ENV=${APP_ENV:-production}
-      - JWT_SECRET=${JWT_SECRET:?Configura un JWT_SECRET aleatorio para producción}
-      - ENCRYPTION_KEY=${ENCRYPTION_KEY:?Configura ENCRYPTION_KEY y respáldala fuera del repositorio}
-      - FINAI_API_URL=${FINAI_API_URL:?Configura FINAI_API_URL HTTPS para el MCP}
-      - FINAI_PUBLIC_URL=${FINAI_PUBLIC_URL:?Configura FINAI_PUBLIC_URL HTTPS para el MCP}
+      - JWT_SECRET=${JWT_SECRET:-}
+      - ENCRYPTION_KEY=${ENCRYPTION_KEY:-}
+      - FINAI_API_URL=${FINAI_API_URL:-}
+      - FINAI_PUBLIC_URL=${FINAI_PUBLIC_URL:-}
       - FINAI_MCP_TRANSPORT=http
       - FINAI_MCP_HTTP_ADDR=:8090
       - FINAI_OAUTH_CLIENTS_FILE=/data/oauth_clients.json
