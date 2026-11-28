@@ -3,6 +3,7 @@ package config
 import (
 	"fmt"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/spf13/viper"
@@ -196,7 +197,7 @@ func Load() (*Config, error) {
 	// unrestricted browser origin. Fail fast so a misconfigured deployment is
 	// visible before it can accept user data.
 	if cfg.App.Env == "production" {
-		if cfg.Database.URL == "" {
+		if strings.TrimSpace(os.Getenv("DATABASE_URL")) == "" || cfg.Database.URL == "" {
 			return nil, fmt.Errorf("DATABASE_URL is required in production")
 		}
 		if cfg.JWT.Secret == "" || cfg.JWT.Secret == "change-this-to-a-secure-random-string-at-least-32-chars" || len(cfg.JWT.Secret) < 32 {
