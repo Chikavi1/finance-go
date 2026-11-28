@@ -7,17 +7,20 @@ import (
 
 	"github.com/agnathor/finances-go/internal/domain"
 	db "github.com/agnathor/finances-go/internal/infrastructure/database/db"
+	"github.com/agnathor/finances-go/internal/security/encryption"
 )
 
 type accountRepository struct {
 	pool  *pgxpool.Pool
 	query *db.Queries
+	crypt *encryption.Service
 }
 
-func NewAccountRepository(pool *pgxpool.Pool) domain.AccountRepository {
+func NewAccountRepository(pool *pgxpool.Pool, crypt *encryption.Service) domain.AccountRepository {
 	return &accountRepository{
 		pool:  pool,
 		query: db.New(pool),
+		crypt: crypt,
 	}
 }
 
@@ -43,6 +46,9 @@ func (r *accountRepository) Create(ctx context.Context, account *domain.Account)
 	account.ID = pgUUIDToString(created.ID)
 	account.CreatedAt = created.CreatedAt.Time
 	account.UpdatedAt = created.UpdatedAt.Time
+	if err := protectAccount(ctx, r.pool, r.crypt, created.ID, account.Balance); err != nil {
+		return err
+	}
 	return nil
 }
 
@@ -60,7 +66,11 @@ func (r *accountRepository) GetByID(ctx context.Context, id string) (*domain.Acc
 		return nil, err
 	}
 
-	return mapAccount(account), nil
+	mapped := mapAccount(account)
+	if err := r.decrypt(ctx, mapped); err != nil {
+		return nil, err
+	}
+	return mapped, nil
 }
 
 func (r *accountRepository) GetByUserID(ctx context.Context, userID string) ([]*domain.Account, error) {
@@ -77,6 +87,9 @@ func (r *accountRepository) GetByUserID(ctx context.Context, userID string) ([]*
 	result := make([]*domain.Account, len(accounts))
 	for i, a := range accounts {
 		result[i] = mapAccount(a)
+		if err := r.decrypt(ctx, result[i]); err != nil {
+			return nil, err
+		}
 	}
 
 	return result, nil
@@ -104,8 +117,26 @@ func (r *accountRepository) Update(ctx context.Context, account *domain.Account)
 		return err
 	}
 
-	account.Balance = updated.Balance
+	if err := r.decrypt(ctx, account); err != nil {
+		return err
+	}
 	account.UpdatedAt = updated.UpdatedAt.Time
+	return nil
+}
+
+func (r *accountRepository) decrypt(ctx context.Context, account *domain.Account) error {
+	var cipher string
+	err := r.pool.QueryRow(ctx, `SELECT balance_ciphertext FROM accounts WHERE id=$1`, mustParseUUID(account.ID)).Scan(&cipher)
+	if err != nil {
+		return err
+	}
+	if cipher != "" {
+		v, e := r.crypt.DecryptFloat(cipher)
+		if e != nil {
+			return e
+		}
+		account.Balance = v
+	}
 	return nil
 }
 

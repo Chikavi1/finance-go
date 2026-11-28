@@ -375,68 +375,6 @@ const docTemplate = `{
         }
       }
     },
-    "/attachments/upload": {
-      "post": {
-        "summary": "Upload an attachment",
-        "tags": ["Attachments"],
-        "security": [{ "BearerAuth": [] }],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "multipart/form-data": {
-              "schema": {
-                "type": "object",
-                "required": ["file"],
-                "properties": {
-                  "file": { "type": "string", "format": "binary" },
-                  "transaction_id": { "type": "string" }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": { "description": "Attachment uploaded" }
-        }
-      }
-    },
-    "/attachments/transaction/{transactionId}": {
-      "get": {
-        "summary": "Get attachments by transaction ID",
-        "tags": ["Attachments"],
-        "security": [{ "BearerAuth": [] }],
-        "parameters": [
-          { "name": "transactionId", "in": "path", "required": true, "schema": { "type": "string" } }
-        ],
-        "responses": {
-          "200": { "description": "List of attachments" }
-        }
-      }
-    },
-    "/attachments/{id}": {
-      "get": {
-        "summary": "Get attachment by ID",
-        "tags": ["Attachments"],
-        "security": [{ "BearerAuth": [] }],
-        "parameters": [
-          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }
-        ],
-        "responses": {
-          "200": { "description": "Attachment details" }
-        }
-      },
-      "delete": {
-        "summary": "Delete attachment",
-        "tags": ["Attachments"],
-        "security": [{ "BearerAuth": [] }],
-        "parameters": [
-          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }
-        ],
-        "responses": {
-          "200": { "description": "Attachment deleted" }
-        }
-      }
-    },
     "/budgets": {
       "get": {
         "summary": "Get all user budgets",

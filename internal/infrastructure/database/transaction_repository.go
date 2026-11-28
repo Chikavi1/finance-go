@@ -8,17 +8,20 @@ import (
 
 	"github.com/agnathor/finances-go/internal/domain"
 	db "github.com/agnathor/finances-go/internal/infrastructure/database/db"
+	"github.com/agnathor/finances-go/internal/security/encryption"
 )
 
 type transactionRepository struct {
 	pool  *pgxpool.Pool
 	query *db.Queries
+	crypt *encryption.Service
 }
 
-func NewTransactionRepository(pool *pgxpool.Pool) domain.TransactionRepository {
+func NewTransactionRepository(pool *pgxpool.Pool, crypt *encryption.Service) domain.TransactionRepository {
 	return &transactionRepository{
 		pool:  pool,
 		query: db.New(pool),
+		crypt: crypt,
 	}
 }
 
@@ -43,6 +46,9 @@ func (r *transactionRepository) Create(ctx context.Context, tx *domain.Transacti
 	tx.ID = pgUUIDToString(created.ID)
 	tx.CreatedAt = created.CreatedAt.Time
 	tx.UpdatedAt = created.UpdatedAt.Time
+	if err := r.protect(ctx, created.ID, tx); err != nil {
+		return err
+	}
 
 	return r.syncTags(ctx, tx.ID, tx.UserID, tx.Tags)
 }
@@ -66,7 +72,11 @@ func (r *transactionRepository) GetByID(ctx context.Context, id string) (*domain
 		return nil, err
 	}
 
-	return mapTransaction(tx, tags), nil
+	mapped := mapTransaction(tx, tags)
+	if err := r.decrypt(ctx, pgUUIDToString(tx.ID), mapped); err != nil {
+		return nil, err
+	}
+	return mapped, nil
 }
 
 func (r *transactionRepository) GetByUserID(ctx context.Context, userID string, filter domain.TransactionFilter) ([]*domain.Transaction, error) {
@@ -85,9 +95,9 @@ func (r *transactionRepository) GetByUserID(ctx context.Context, userID string, 
 		})
 	case filter.StartDate != nil && filter.EndDate != nil:
 		transactions, err = r.query.GetTransactionsByDateRange(ctx, db.GetTransactionsByDateRangeParams{
-			UserID:    userUUID,
-			Date:      pgtype.Date{Time: *filter.StartDate, Valid: true},
-			Date_2:    pgtype.Date{Time: *filter.EndDate, Valid: true},
+			UserID: userUUID,
+			Date:   pgtype.Date{Time: *filter.StartDate, Valid: true},
+			Date_2: pgtype.Date{Time: *filter.EndDate, Valid: true},
 		})
 	default:
 		transactions, err = r.query.GetTransactionsByUserID(ctx, userUUID)
@@ -101,6 +111,9 @@ func (r *transactionRepository) GetByUserID(ctx context.Context, userID string, 
 	for i, t := range transactions {
 		tags, _ := r.query.GetTransactionTags(ctx, t.ID)
 		result[i] = mapTransaction(t, tags)
+		if err := r.decrypt(ctx, pgUUIDToString(t.ID), result[i]); err != nil {
+			return nil, err
+		}
 	}
 
 	return result, nil
@@ -130,8 +143,27 @@ func (r *transactionRepository) Update(ctx context.Context, tx *domain.Transacti
 	}
 
 	tx.UpdatedAt = updated.UpdatedAt.Time
+	if err := r.protect(ctx, updated.ID, tx); err != nil {
+		return err
+	}
 
 	return r.syncTags(ctx, tx.ID, tx.UserID, tx.Tags)
+}
+
+func (r *transactionRepository) protect(ctx context.Context, id pgtype.UUID, tx *domain.Transaction) error {
+	return protectTransaction(ctx, r.pool, r.crypt, id, tx.Amount, tx.Description, toText(tx.Notes))
+}
+func (r *transactionRepository) decrypt(ctx context.Context, id string, tx *domain.Transaction) error {
+	a, d, n, e := readTransactionCipher(ctx, r.pool, r.crypt, mustParseUUID(id), tx.Amount, tx.Description, toText(tx.Notes))
+	if e != nil {
+		return e
+	}
+	tx.Amount = a
+	tx.Description = d
+	if n.Valid {
+		tx.Notes = &n.String
+	}
+	return nil
 }
 
 func (r *transactionRepository) Delete(ctx context.Context, id string) error {

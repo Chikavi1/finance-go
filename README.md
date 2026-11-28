@@ -92,3 +92,101 @@ Seeder en `root`:
 ```bash
 docker run --rm --network finances-go_default -v "$PWD:/app" -w /app -e DATABASE_URL="postgres://root:root@db:5432/root?sslmode=disable" -e DATABASE_HOST=db -e DATABASE_PORT=5432 -e DATABASE_USER=root -e DATABASE_PASSWORD=root -e DATABASE_NAME=root golang:1.26-alpine go run ./cmd/seed
 ```
+
+## Producción
+
+Configura `DATABASE_URL` con la conexión al PostgreSQL compartido. El host de
+la URL debe ser accesible desde el contenedor de la API. Si PostgreSQL requiere
+TLS, incluye el `sslmode` correspondiente en la URL.
+
+```bash
+docker compose --env-file .env.prod -f docker-compose.prod.yml up -d --build
+```
+
+Guarda la URL en `.env.prod` o expórtala antes de ejecutar Compose.
+Las tablas de la aplicación deben estar disponibles en el esquema que resuelve
+esa conexión. En producción, `DATABASE_AUTO_MIGRATE` es `false` por defecto y
+el esquema se administra por separado. En local, Compose sigue levantando
+PostgreSQL y la API ejecuta las migraciones al arrancar.
+
+En una instalación existente, revisa los contenedores del proyecto Compose.
+Los servicios retirados del archivo pueden quedar activos tras actualizar.
+
+La funcionalidad de adjuntos fue retirada del producto. La migración `000013`
+elimina la tabla de adjuntos porque no hay un proveedor de almacenamiento
+privado configurado.
+
+## Servidor MCP de Finai
+
+El servidor se ejecuta localmente por `stdio` desde un cliente compatible con
+MCP. Usa la API de Finai con la cuenta indicada en la configuración del
+proceso. Arranca la API y compila el ejecutable desde este repositorio.
+
+```bash
+go build -o bin/finai-mcp ./cmd/finai-mcp
+```
+
+Ejemplo para un cliente que configura servidores mediante `mcpServers`.
+Sustituye la ruta por la ruta absoluta al ejecutable y configura las
+credenciales en el entorno privado del cliente.
+
+```json
+{
+  "mcpServers": {
+    "finai": {
+      "command": "/ruta/absoluta/finance-go/bin/finai-mcp",
+      "env": {
+        "FINAI_API_URL": "http://localhost:8080/api/v1",
+        "FINAI_EMAIL": "<correo de Finai>",
+        "FINAI_PASSWORD": "<contraseña de Finai>"
+      }
+    }
+  }
+}
+```
+
+`FINAI_API_URL` puede omitirse para la API local. Usa HTTPS si la API se
+ejecuta fuera de localhost. Si tu cliente permite inyectar secretos desde el
+entorno o un gestor de credenciales, proporciona `FINAI_PASSWORD` por esa vía.
+
+| Herramienta | Uso |
+| --- | --- |
+| `listar_cuentas` | Consulta las cuentas, su moneda y sus identificadores. |
+| `listar_categorias` | Consulta las categorías disponibles. |
+| `sugerir_categorias` | Busca coincidencias con nombres de categorías y descripciones previas del último año. Devuelve una lista vacía si no hay coincidencias. |
+| `registrar_movimiento` | Crea ingresos, gastos, transferencias o movimientos informativos. La fecha se indica como `YYYY-MM-DD`. |
+| `crear_categoria` | Crea una categoría de ingreso o gasto. |
+| `listar_movimientos` | Consulta un rango de fechas, con filtros opcionales por cuenta y tipo. |
+| `reporte_financiero` | Resume ingresos, gastos, flujo neto y totales por categoría y moneda. Excluye transferencias e informativos de los totales. |
+
+Ejemplos para pedirle al asistente
+
+- «Sugiere una categoría para un gasto con descripción “Supermercado”.»
+- «Registra un gasto de 350 el 2026-11-27 en mi cuenta Efectivo. Usa “Comida” si existe.»
+- «Resume mis ingresos y gastos de noviembre de 2026 por moneda y categoría.»
+
+Cada llamada a `registrar_movimiento` crea un registro nuevo. Si una escritura
+pierde la conexión antes de mostrar el resultado, consulta los movimientos
+antes de volver a enviarla.
+### Seguridad de datos y MCP remoto
+
+La API cifra los campos financieros de transacciones y saldos de cuentas con AES-256-GCM. Configure `ENCRYPTION_KEY` con 32 bytes codificados en base64 (o 64 caracteres hexadecimales) y conserve una copia fuera del repositorio. Perder esta clave hace imposible recuperar los datos; para restaurar un respaldo, configure la misma clave antes de iniciar la API. La migración `000012` agrega columnas de ciphertext y, al arrancar, cifra los registros existentes dentro de una transacción y neutraliza los valores heredados.
+
+```bash
+export ENCRYPTION_KEY="$(openssl rand -base64 32)"
+go test ./...
+go run ./cmd/api
+```
+
+No se escriben montos ni descripciones descifrados en logs. Las respuestas se descifran únicamente a través de repositorios que ya reciben el `user_id` validado por JWT.
+
+El binario MCP mantiene el transporte local STDIO (`go run ./cmd/finai-mcp`). También ofrece Streamable HTTP autenticado:
+
+```bash
+FINAI_MCP_TRANSPORT=http FINAI_API_URL=http://localhost:8080/api/v1 \
+  go run ./cmd/finai-mcp
+```
+
+Conecte `http://localhost:8090/mcp` en clientes que permitan MCP remoto y envíe un access token JWT de la sesión de Finai. Las solicitudes sin bearer token, con token expirado o perteneciente a otro usuario son rechazadas. El endpoint publica metadata de recurso protegido en `/.well-known/oauth-protected-resource`.
+
+El servidor incluye registro dinámico (`/oauth/register`), Authorization Code + PKCE S256 (`/oauth/authorize`), intercambio (`/oauth/token`) y renovación mediante el refresh token de Finai. La pantalla de autorización solicita las credenciales de Finai y ofrece Autorizar/Cancelar. OpenCode y Claude Code pueden usar STDIO o el endpoint remoto; Meta Muse y ChatGPT dependen del soporte MCP/OAuth de su versión.
