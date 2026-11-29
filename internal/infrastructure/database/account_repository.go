@@ -106,6 +106,7 @@ func (r *accountRepository) Update(ctx context.Context, account *domain.Account)
 		Name:     account.Name,
 		Type:     string(account.Type),
 		Currency: account.Currency,
+		Balance:  account.Balance,
 		Color:    account.Color,
 		Icon:     account.Icon,
 		Archived: account.Archived,
@@ -117,7 +118,7 @@ func (r *accountRepository) Update(ctx context.Context, account *domain.Account)
 		return err
 	}
 
-	if err := r.decrypt(ctx, account); err != nil {
+	if err := protectAccount(ctx, r.pool, r.crypt, updated.ID, account.Balance); err != nil {
 		return err
 	}
 	account.UpdatedAt = updated.UpdatedAt.Time

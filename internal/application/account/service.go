@@ -12,7 +12,7 @@ type Service interface {
 	Create(ctx context.Context, userID string, name string, accountType domain.AccountType, currency string, balance float64, color string, icon string) (*domain.Account, error)
 	GetByID(ctx context.Context, userID, accountID string) (*domain.Account, error)
 	GetAll(ctx context.Context, userID string) ([]*domain.Account, error)
-	Update(ctx context.Context, userID string, accountID string, name string, accountType domain.AccountType, currency string, color string, icon string, archived bool) (*domain.Account, error)
+	Update(ctx context.Context, userID string, accountID string, name string, accountType domain.AccountType, currency string, balance float64, color string, icon string, archived bool) (*domain.Account, error)
 	Delete(ctx context.Context, userID, accountID string) error
 }
 
@@ -65,7 +65,7 @@ func (s *service) GetAll(ctx context.Context, userID string) ([]*domain.Account,
 	return s.accountRepo.GetByUserID(ctx, userID)
 }
 
-func (s *service) Update(ctx context.Context, userID string, accountID string, name string, accountType domain.AccountType, currency string, color string, icon string, archived bool) (*domain.Account, error) {
+func (s *service) Update(ctx context.Context, userID string, accountID string, name string, accountType domain.AccountType, currency string, balance float64, color string, icon string, archived bool) (*domain.Account, error) {
 	account, err := s.accountRepo.GetByID(ctx, accountID)
 	if err != nil {
 		return nil, err
@@ -78,6 +78,7 @@ func (s *service) Update(ctx context.Context, userID string, accountID string, n
 	account.Name = name
 	account.Type = accountType
 	account.Currency = currency
+	account.Balance = balance
 	account.Color = color
 	account.Icon = icon
 	account.Archived = archived

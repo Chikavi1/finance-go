@@ -14,9 +14,10 @@ UPDATE accounts
 SET name = $2,
     type = $3,
     currency = $4,
-    color = $5,
-    icon = $6,
-    archived = $7,
+    balance = $5,
+    color = $6,
+    icon = $7,
+    archived = $8,
     updated_at = NOW()
 WHERE id = $1
 RETURNING *;

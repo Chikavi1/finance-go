@@ -130,9 +130,10 @@ UPDATE accounts
 SET name = $2,
     type = $3,
     currency = $4,
-    color = $5,
-    icon = $6,
-    archived = $7,
+    balance = $5,
+    color = $6,
+    icon = $7,
+    archived = $8,
     updated_at = NOW()
 WHERE id = $1
 RETURNING id, user_id, name, type, currency, balance, color, icon, archived, created_at, updated_at, balance_ciphertext
@@ -145,6 +146,7 @@ type UpdateAccountParams struct {
 	Currency string      `json:"currency"`
 	Color    string      `json:"color"`
 	Icon     string      `json:"icon"`
+	Balance  float64     `json:"balance"`
 	Archived bool        `json:"archived"`
 }
 
@@ -154,6 +156,7 @@ func (q *Queries) UpdateAccount(ctx context.Context, arg UpdateAccountParams) (A
 		arg.Name,
 		arg.Type,
 		arg.Currency,
+		arg.Balance,
 		arg.Color,
 		arg.Icon,
 		arg.Archived,

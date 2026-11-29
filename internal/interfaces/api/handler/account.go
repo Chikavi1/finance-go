@@ -81,7 +81,7 @@ func (h *AccountHandler) Update(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusBadRequest, err.Error())
 	}
 
-	account, err := h.accountService.Update(c.Context(), userID, accountID, req.Name, req.Type, req.Currency, req.Color, req.Icon, req.Archived)
+	account, err := h.accountService.Update(c.Context(), userID, accountID, req.Name, req.Type, req.Currency, req.Balance, req.Color, req.Icon, req.Archived)
 	if err != nil {
 		if err == domain.ErrNotFound {
 			return response.Error(c, fiber.StatusNotFound, "account not found")
