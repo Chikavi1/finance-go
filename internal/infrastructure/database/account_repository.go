@@ -2,6 +2,7 @@ package database
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -145,6 +146,21 @@ func (r *accountRepository) Delete(ctx context.Context, id string) error {
 	accountUUID, err := parseUUID(id)
 	if err != nil {
 		return domain.ErrNotFound
+	}
+
+	// Keep the ledger intact: accounts referenced by transactions or scheduled
+	// movements cannot be removed. The UI can offer archive instead.
+	var inUse bool
+	if err := r.pool.QueryRow(ctx, `
+		SELECT EXISTS (
+			SELECT 1 FROM transactions WHERE account_id = $1 OR to_account_id = $1
+			UNION ALL
+			SELECT 1 FROM scheduled_movements WHERE account_id = $1
+		)`, accountUUID).Scan(&inUse); err != nil {
+		return err
+	}
+	if inUse {
+		return fmt.Errorf("%w: account is used by transactions or scheduled movements", domain.ErrConflict)
 	}
 
 	return r.query.DeleteAccount(ctx, accountUUID)

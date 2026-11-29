@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"errors"
 	"github.com/gofiber/fiber/v2"
 
 	"github.com/agnathor/finances-go/internal/application/account"
@@ -99,6 +100,9 @@ func (h *AccountHandler) Delete(c *fiber.Ctx) error {
 	if err := h.accountService.Delete(c.Context(), userID, accountID); err != nil {
 		if err == domain.ErrNotFound {
 			return response.Error(c, fiber.StatusNotFound, "account not found")
+		}
+		if errors.Is(err, domain.ErrConflict) {
+			return response.Error(c, fiber.StatusConflict, "no se puede eliminar: la cuenta tiene movimientos; archívala para conservar el historial")
 		}
 		return response.Error(c, fiber.StatusInternalServerError, "failed to delete account")
 	}

@@ -2,6 +2,7 @@ package database
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -108,6 +109,17 @@ func (r *categoryRepository) Delete(ctx context.Context, id string) error {
 	categoryUUID, err := parseUUID(id)
 	if err != nil {
 		return domain.ErrNotFound
+	}
+
+	// Budgets currently reference categories with ON DELETE CASCADE. Refuse the
+	// delete while a budget uses this category so deleting a label can never
+	// silently delete a user's budget.
+	var budgetCount int
+	if err := r.pool.QueryRow(ctx, `SELECT COUNT(*) FROM budgets WHERE category_id = $1`, categoryUUID).Scan(&budgetCount); err != nil {
+		return err
+	}
+	if budgetCount > 0 {
+		return fmt.Errorf("%w: category is used by a budget", domain.ErrConflict)
 	}
 
 	return r.query.DeleteCategory(ctx, categoryUUID)
