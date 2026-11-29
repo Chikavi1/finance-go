@@ -203,7 +203,7 @@ func Load() (*Config, error) {
 		if cfg.JWT.Secret == "" || cfg.JWT.Secret == "change-this-to-a-secure-random-string-at-least-32-chars" || len(cfg.JWT.Secret) < 32 {
 			return nil, fmt.Errorf("JWT_SECRET must be a unique value of at least 32 characters in production")
 		}
-		if cfg.EncryptionKey == "" {
+		if os.Getenv("FINAI_CONFIG_ROLE") != "mcp" && cfg.EncryptionKey == "" {
 			return nil, fmt.Errorf("ENCRYPTION_KEY is required in production")
 		}
 		if cfg.App.CORSAllowedOrigins == "" || cfg.App.CORSAllowedOrigins == "*" {
