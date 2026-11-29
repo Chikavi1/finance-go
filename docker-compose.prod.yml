@@ -8,7 +8,7 @@ services:
       - "8080"
 
     environment:
-      - APP_ENV=${APP_ENV:-production}
+      - APP_ENV=production
       - SERVER_PORT=${SERVER_PORT:-8080}
       # Coolify puede inyectar estas variables después del build. La API
       # valida que no estén vacías cuando APP_ENV=production.
@@ -68,7 +68,7 @@ services:
     expose:
       - "8090"
     environment:
-      - APP_ENV=${APP_ENV:-production}
+      - APP_ENV=production
       - JWT_SECRET=${JWT_SECRET:-}
       - ENCRYPTION_KEY=${ENCRYPTION_KEY:-}
       - FINAI_API_URL=${FINAI_API_URL:-http://api:8080/api/v1}
