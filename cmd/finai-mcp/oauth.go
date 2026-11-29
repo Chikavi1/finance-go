@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"github.com/agnathor/finances-go/internal/interfaces/api/dto"
 	"html/template"
 	"net/http"
@@ -140,7 +141,15 @@ func (s *oauthStore) authorize(w http.ResponseWriter, r *http.Request, apiURL st
 	}
 	tokens, e := api.loginDirect(r.Context(), r.Form.Get("email"), r.Form.Get("password"))
 	if e != nil {
-		http.Error(w, "invalid_credentials", 401)
+		var apiErr apiError
+		if errors.As(e, &apiErr) && apiErr.status == http.StatusUnauthorized {
+			http.Error(w, "invalid_credentials", http.StatusUnauthorized)
+			return
+		}
+		// Do not expose upstream details or credentials in the browser. A
+		// non-401 response indicates deployment/API configuration, not a bad
+		// password.
+		http.Error(w, "server_error", http.StatusBadGateway)
 		return
 	}
 	code := randomString(32)
