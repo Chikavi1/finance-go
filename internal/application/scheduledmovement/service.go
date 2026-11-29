@@ -126,6 +126,11 @@ func nextRunDate(date time.Time, frequency domain.ScheduledMovementFrequency) ti
 		return next
 	case domain.ScheduledMovementWeekly:
 		return date.AddDate(0, 0, 7)
+	case domain.ScheduledMovementBiweekly:
+		return date.AddDate(0, 0, 14)
+	case domain.ScheduledMovementCustom:
+		// Custom schedules are advanced manually by changing the next run date.
+		return date.AddDate(0, 1, 0)
 	case domain.ScheduledMovementMonthly:
 		return date.AddDate(0, 1, 0)
 	case domain.ScheduledMovementYearly:

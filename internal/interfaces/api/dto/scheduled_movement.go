@@ -7,7 +7,7 @@ type CreateScheduledMovementRequest struct {
 	Amount      float64 `json:"amount" validate:"gte=0"`
 	Description string  `json:"description" validate:"required,max=500"`
 	Notes       *string `json:"notes,omitempty"`
-	Frequency   string  `json:"frequency" validate:"required,oneof=daily weekdays weekly monthly yearly"`
+	Frequency   string  `json:"frequency" validate:"required,oneof=daily weekdays weekly biweekly monthly yearly custom"`
 	StartDate   string  `json:"start_date" validate:"required"`
 	NextRunDate *string `json:"next_run_date,omitempty"`
 	EndDate     *string `json:"end_date,omitempty"`
