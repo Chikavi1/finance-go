@@ -12,7 +12,7 @@ services:
       - SERVER_PORT=${SERVER_PORT:-8080}
       # Coolify puede inyectar estas variables después del build. La API
       # valida que no estén vacías cuando APP_ENV=production.
-      - DATABASE_URL=${DATABASE_URL:-}
+      - DATABASE_URL=${DATABASE_URL:-postgres://root:root@db:5432/root?sslmode=disable}
       - DATABASE_AUTO_MIGRATE=${DATABASE_AUTO_MIGRATE:-false}
       - REDIS_HOST=redis
       - REDIS_PORT=6379
@@ -30,10 +30,26 @@ services:
       - ENCRYPTION_KEY=${ENCRYPTION_KEY:-}
 
     depends_on:
+      db:
+        condition: service_healthy
       redis:
         condition: service_started
 
     restart: unless-stopped
+
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-root}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-root}
+      POSTGRES_DB: ${POSTGRES_DB:-root}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-root} -d ${POSTGRES_DB:-root}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
 
   redis:
     image: redis:7-alpine
@@ -83,5 +99,6 @@ services:
     restart: unless-stopped
 
 volumes:
+  postgres_data:
   redis_data:
   mcp_oauth_data:
