@@ -38,14 +38,19 @@ func runHTTP() {
 	}
 	manager := jwt.NewManager(cfg.JWT)
 	baseURL := os.Getenv("FINAI_API_URL")
+	configuredBaseURL := baseURL != ""
 	if baseURL == "" {
 		baseURL = "http://localhost:8080/api/v1"
 	}
 	publicURL := os.Getenv("FINAI_PUBLIC_URL")
+	configuredPublicURL := publicURL != ""
 	if publicURL == "" {
 		publicURL = "http://localhost:8090"
 	}
 	if cfg.App.Env == "production" {
+		if !configuredBaseURL || !configuredPublicURL {
+			log.Fatal("FINAI_API_URL y FINAI_PUBLIC_URL son obligatorias en producción")
+		}
 		if !isHTTPS(publicURL) || !isHTTPS(baseURL) {
 			log.Fatal("FINAI_PUBLIC_URL y FINAI_API_URL deben usar HTTPS en producción")
 		}
