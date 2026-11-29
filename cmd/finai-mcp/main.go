@@ -51,8 +51,8 @@ func runHTTP() {
 		if !configuredBaseURL || !configuredPublicURL {
 			log.Fatal("FINAI_API_URL y FINAI_PUBLIC_URL son obligatorias en producción")
 		}
-		if !isHTTPS(publicURL) || !isHTTPS(baseURL) {
-			log.Fatal("FINAI_PUBLIC_URL y FINAI_API_URL deben usar HTTPS en producción")
+		if !isHTTPS(publicURL) || (!isHTTPS(baseURL) && !isInternalAPIURL(baseURL)) {
+			log.Fatal("FINAI_PUBLIC_URL debe usar HTTPS y FINAI_API_URL debe usar HTTPS o apuntar al servicio interno api")
 		}
 	}
 	verify := func(ctx context.Context, token string, _ *http.Request) (*auth.TokenInfo, error) {
@@ -99,4 +99,9 @@ func runHTTP() {
 func isHTTPS(raw string) bool {
 	u, err := url.Parse(raw)
 	return err == nil && u.Scheme == "https" && u.Host != ""
+}
+
+func isInternalAPIURL(raw string) bool {
+	u, err := url.Parse(raw)
+	return err == nil && u.Scheme == "http" && u.Hostname() == "api"
 }

@@ -45,8 +45,9 @@ func newAPI(baseURL, email, password string) (*apiClient, error) {
 	}
 	ip := net.ParseIP(u.Hostname())
 	local := strings.EqualFold(u.Hostname(), "localhost") || (ip != nil && ip.IsLoopback())
-	if u.Scheme != "https" && !(u.Scheme == "http" && local) {
-		return nil, errors.New("FINAI_API_URL requiere HTTPS salvo en localhost")
+	internal := strings.EqualFold(u.Hostname(), "api")
+	if u.Scheme != "https" && !(u.Scheme == "http" && (local || internal)) {
+		return nil, errors.New("FINAI_API_URL requiere HTTPS salvo en localhost o el servicio interno api")
 	}
 	if strings.TrimSpace(email) == "" || password == "" {
 		return nil, errors.New("configura FINAI_EMAIL y FINAI_PASSWORD para la cuenta de Finai")
