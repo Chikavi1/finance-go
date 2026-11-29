@@ -9,18 +9,16 @@ import (
 )
 
 type Account struct {
-	ID                pgtype.UUID        `json:"id"`
-	UserID            pgtype.UUID        `json:"user_id"`
-	Name              string             `json:"name"`
-	Type              string             `json:"type"`
-	Currency          string             `json:"currency"`
-	Balance           float64            `json:"balance"`
-	Color             string             `json:"color"`
-	Icon              string             `json:"icon"`
-	Archived          bool               `json:"archived"`
-	CreatedAt         pgtype.Timestamptz `json:"created_at"`
-	UpdatedAt         pgtype.Timestamptz `json:"updated_at"`
-	BalanceCiphertext pgtype.Text        `json:"balance_ciphertext"`
+	ID        pgtype.UUID        `json:"id"`
+	UserID    pgtype.UUID        `json:"user_id"`
+	Name      string             `json:"name"`
+	Type      string             `json:"type"`
+	Currency  string             `json:"currency"`
+	Color     string             `json:"color"`
+	Icon      string             `json:"icon"`
+	Archived  bool               `json:"archived"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
 }
 
 type Budget struct {

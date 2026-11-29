@@ -59,13 +59,3 @@ func readTransactionCipher(ctx context.Context, pool interface {
 	}
 	return af, ds, nt, nil
 }
-func protectAccount(ctx context.Context, pool interface {
-	Exec(context.Context, string, ...any) (pgconn.CommandTag, error)
-}, crypt *encryption.Service, id pgtype.UUID, balance float64) error {
-	v, e := crypt.EncryptFloat(balance)
-	if e != nil {
-		return e
-	}
-	_, e = pool.Exec(ctx, `UPDATE accounts SET balance_ciphertext=$1,balance=0 WHERE id=$2`, v, id)
-	return e
-}

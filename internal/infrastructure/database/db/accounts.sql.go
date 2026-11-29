@@ -12,9 +12,9 @@ import (
 )
 
 const createAccount = `-- name: CreateAccount :one
-INSERT INTO accounts (user_id, name, type, currency, balance, color, icon)
-VALUES ($1, $2, $3, $4, $5, $6, $7)
-RETURNING id, user_id, name, type, currency, balance, color, icon, archived, created_at, updated_at, balance_ciphertext
+INSERT INTO accounts (user_id, name, type, currency, color, icon)
+VALUES ($1, $2, $3, $4, $5, $6)
+RETURNING id, user_id, name, type, currency, color, icon, archived, created_at, updated_at
 `
 
 type CreateAccountParams struct {
@@ -22,7 +22,6 @@ type CreateAccountParams struct {
 	Name     string      `json:"name"`
 	Type     string      `json:"type"`
 	Currency string      `json:"currency"`
-	Balance  float64     `json:"balance"`
 	Color    string      `json:"color"`
 	Icon     string      `json:"icon"`
 }
@@ -33,7 +32,6 @@ func (q *Queries) CreateAccount(ctx context.Context, arg CreateAccountParams) (A
 		arg.Name,
 		arg.Type,
 		arg.Currency,
-		arg.Balance,
 		arg.Color,
 		arg.Icon,
 	)
@@ -44,13 +42,11 @@ func (q *Queries) CreateAccount(ctx context.Context, arg CreateAccountParams) (A
 		&i.Name,
 		&i.Type,
 		&i.Currency,
-		&i.Balance,
 		&i.Color,
 		&i.Icon,
 		&i.Archived,
 		&i.CreatedAt,
 		&i.UpdatedAt,
-		&i.BalanceCiphertext,
 	)
 	return i, err
 }
@@ -65,7 +61,7 @@ func (q *Queries) DeleteAccount(ctx context.Context, id pgtype.UUID) error {
 }
 
 const getAccountByID = `-- name: GetAccountByID :one
-SELECT id, user_id, name, type, currency, balance, color, icon, archived, created_at, updated_at, balance_ciphertext FROM accounts WHERE id = $1
+SELECT id, user_id, name, type, currency, color, icon, archived, created_at, updated_at FROM accounts WHERE id = $1
 `
 
 func (q *Queries) GetAccountByID(ctx context.Context, id pgtype.UUID) (Account, error) {
@@ -77,19 +73,17 @@ func (q *Queries) GetAccountByID(ctx context.Context, id pgtype.UUID) (Account, 
 		&i.Name,
 		&i.Type,
 		&i.Currency,
-		&i.Balance,
 		&i.Color,
 		&i.Icon,
 		&i.Archived,
 		&i.CreatedAt,
 		&i.UpdatedAt,
-		&i.BalanceCiphertext,
 	)
 	return i, err
 }
 
 const getAccountsByUserID = `-- name: GetAccountsByUserID :many
-SELECT id, user_id, name, type, currency, balance, color, icon, archived, created_at, updated_at, balance_ciphertext FROM accounts WHERE user_id = $1 ORDER BY created_at DESC
+SELECT id, user_id, name, type, currency, color, icon, archived, created_at, updated_at FROM accounts WHERE user_id = $1 ORDER BY created_at DESC
 `
 
 func (q *Queries) GetAccountsByUserID(ctx context.Context, userID pgtype.UUID) ([]Account, error) {
@@ -107,13 +101,11 @@ func (q *Queries) GetAccountsByUserID(ctx context.Context, userID pgtype.UUID) (
 			&i.Name,
 			&i.Type,
 			&i.Currency,
-			&i.Balance,
 			&i.Color,
 			&i.Icon,
 			&i.Archived,
 			&i.CreatedAt,
 			&i.UpdatedAt,
-			&i.BalanceCiphertext,
 		); err != nil {
 			return nil, err
 		}
@@ -130,13 +122,12 @@ UPDATE accounts
 SET name = $2,
     type = $3,
     currency = $4,
-    balance = $5,
-    color = $6,
-    icon = $7,
-    archived = $8,
+    color = $5,
+    icon = $6,
+    archived = $7,
     updated_at = NOW()
 WHERE id = $1
-RETURNING id, user_id, name, type, currency, balance, color, icon, archived, created_at, updated_at, balance_ciphertext
+RETURNING id, user_id, name, type, currency, color, icon, archived, created_at, updated_at
 `
 
 type UpdateAccountParams struct {
@@ -146,7 +137,6 @@ type UpdateAccountParams struct {
 	Currency string      `json:"currency"`
 	Color    string      `json:"color"`
 	Icon     string      `json:"icon"`
-	Balance  float64     `json:"balance"`
 	Archived bool        `json:"archived"`
 }
 
@@ -156,7 +146,6 @@ func (q *Queries) UpdateAccount(ctx context.Context, arg UpdateAccountParams) (A
 		arg.Name,
 		arg.Type,
 		arg.Currency,
-		arg.Balance,
 		arg.Color,
 		arg.Icon,
 		arg.Archived,
@@ -168,13 +157,11 @@ func (q *Queries) UpdateAccount(ctx context.Context, arg UpdateAccountParams) (A
 		&i.Name,
 		&i.Type,
 		&i.Currency,
-		&i.Balance,
 		&i.Color,
 		&i.Icon,
 		&i.Archived,
 		&i.CreatedAt,
 		&i.UpdatedAt,
-		&i.BalanceCiphertext,
 	)
 	return i, err
 }

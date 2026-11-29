@@ -20,9 +20,6 @@ func BackfillEncryptedFinancialData(ctx context.Context, pool *pgxpool.Pool, cry
 	if err := backfillTransactions(ctx, tx, crypt); err != nil {
 		return err
 	}
-	if err := backfillAccounts(ctx, tx, crypt); err != nil {
-		return err
-	}
 	return tx.Commit(ctx)
 }
 
@@ -71,40 +68,6 @@ func backfillTransactions(ctx context.Context, tx pgx.Tx, crypt *encryption.Serv
 			return e
 		}
 		if _, e = tx.Exec(ctx, `UPDATE transactions SET amount_ciphertext=$1,description_ciphertext=$2,notes_ciphertext=$3,amount=0,description='',notes=NULL WHERE id=$4`, a, d, ne, value.id); e != nil {
-			return e
-		}
-	}
-	return nil
-}
-func backfillAccounts(ctx context.Context, tx pgx.Tx, crypt *encryption.Service) error {
-	rows, err := tx.Query(ctx, `SELECT id,balance FROM accounts WHERE balance_ciphertext IS NULL`)
-	if err != nil {
-		return err
-	}
-	type legacy struct {
-		id      string
-		balance float64
-	}
-	var values []legacy
-	for rows.Next() {
-		var id string
-		var balance float64
-		if err := rows.Scan(&id, &balance); err != nil {
-			return err
-		}
-		values = append(values, legacy{id, balance})
-	}
-	if err := rows.Err(); err != nil {
-		rows.Close()
-		return err
-	}
-	rows.Close()
-	for _, value := range values {
-		v, e := crypt.Encrypt(strconv.FormatFloat(value.balance, 'g', -1, 64))
-		if e != nil {
-			return e
-		}
-		if _, e = tx.Exec(ctx, `UPDATE accounts SET balance_ciphertext=$1,balance=0 WHERE id=$2`, v, value.id); e != nil {
 			return e
 		}
 	}

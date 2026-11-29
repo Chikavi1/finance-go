@@ -1,6 +1,6 @@
 -- name: CreateAccount :one
-INSERT INTO accounts (user_id, name, type, currency, balance, color, icon)
-VALUES ($1, $2, $3, $4, $5, $6, $7)
+INSERT INTO accounts (user_id, name, type, currency, color, icon)
+VALUES ($1, $2, $3, $4, $5, $6)
 RETURNING *;
 
 -- name: GetAccountByID :one
@@ -14,10 +14,9 @@ UPDATE accounts
 SET name = $2,
     type = $3,
     currency = $4,
-    balance = $5,
-    color = $6,
-    icon = $7,
-    archived = $8,
+    color = $5,
+    icon = $6,
+    archived = $7,
     updated_at = NOW()
 WHERE id = $1
 RETURNING *;

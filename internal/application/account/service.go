@@ -36,7 +36,7 @@ func (s *service) Create(ctx context.Context, userID string, name string, accoun
 		Name:     name,
 		Type:     accountType,
 		Currency: currency,
-		Balance:  balance,
+		Balance:  0,
 		Color:    color,
 		Icon:     icon,
 	}
@@ -78,7 +78,7 @@ func (s *service) Update(ctx context.Context, userID string, accountID string, n
 	account.Name = name
 	account.Type = accountType
 	account.Currency = currency
-	account.Balance = balance
+	account.Balance = 0
 	account.Color = color
 	account.Icon = icon
 	account.Archived = archived
