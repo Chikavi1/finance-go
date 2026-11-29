@@ -32,6 +32,10 @@ func main() {
 }
 
 func runHTTP() {
+	// The MCP validates JWT/encryption/public URLs but does not connect to
+	// PostgreSQL directly. Tell shared config validation not to require the API
+	// database URL for this process.
+	os.Setenv("FINAI_CONFIG_ROLE", "mcp")
 	cfg, err := config.Load()
 	if err != nil {
 		log.Fatal(err)
