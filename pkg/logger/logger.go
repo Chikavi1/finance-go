@@ -10,6 +10,10 @@ import (
 var log *zap.Logger
 
 func Init(level string) {
+	InitWithFormat(level, os.Getenv("LOG_FORMAT"), os.Getenv("APP_ENV"))
+}
+
+func InitWithFormat(level, format, environment string) {
 	atomicLevel := zap.NewAtomicLevel()
 	switch level {
 	case "debug":
@@ -24,6 +28,15 @@ func Init(level string) {
 		atomicLevel.SetLevel(zapcore.InfoLevel)
 	}
 
+	encoder := newEncoder(format, environment)
+
+	writer := zapcore.AddSync(os.Stdout)
+	core := zapcore.NewCore(encoder, writer, atomicLevel)
+
+	log = zap.New(core, zap.AddCaller(), zap.AddStacktrace(zapcore.ErrorLevel))
+}
+
+func newEncoder(format, environment string) zapcore.Encoder {
 	encoderConfig := zapcore.EncoderConfig{
 		TimeKey:        "timestamp",
 		LevelKey:       "level",
@@ -37,17 +50,18 @@ func Init(level string) {
 		EncodeCaller:   zapcore.ShortCallerEncoder,
 	}
 
-	encoder := zapcore.NewConsoleEncoder(encoderConfig)
-
-	if os.Getenv("APP_ENV") == "production" {
+	switch format {
+	case "json":
 		encoderConfig.EncodeLevel = zapcore.LowercaseLevelEncoder
-		encoder = zapcore.NewJSONEncoder(encoderConfig)
+		return zapcore.NewJSONEncoder(encoderConfig)
+	case "console":
+		return zapcore.NewConsoleEncoder(encoderConfig)
 	}
-
-	writer := zapcore.AddSync(os.Stdout)
-	core := zapcore.NewCore(encoder, writer, atomicLevel)
-
-	log = zap.New(core, zap.AddCaller(), zap.AddStacktrace(zapcore.ErrorLevel))
+	if environment == "production" {
+		encoderConfig.EncodeLevel = zapcore.LowercaseLevelEncoder
+		return zapcore.NewJSONEncoder(encoderConfig)
+	}
+	return zapcore.NewConsoleEncoder(encoderConfig)
 }
 
 func Get() *zap.Logger {
