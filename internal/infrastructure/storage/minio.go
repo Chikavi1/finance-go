@@ -12,6 +12,7 @@ import (
 
 	"github.com/agnathor/finances-go/internal/config"
 	"github.com/agnathor/finances-go/internal/domain"
+	"github.com/agnathor/finances-go/internal/observability"
 )
 
 type minioStorage struct {
@@ -20,9 +21,14 @@ type minioStorage struct {
 }
 
 func NewMinioClient(cfg config.MinIOConfig) (*minio.Client, error) {
+	transport, err := minio.DefaultTransport(cfg.UseSSL)
+	if err != nil {
+		return nil, fmt.Errorf("create minio transport: %w", err)
+	}
 	client, err := minio.New(cfg.Endpoint, &minio.Options{
-		Creds:  credentials.NewStaticV4(cfg.AccessKey, cfg.SecretKey, ""),
-		Secure: cfg.UseSSL,
+		Creds:     credentials.NewStaticV4(cfg.AccessKey, cfg.SecretKey, ""),
+		Secure:    cfg.UseSSL,
+		Transport: observability.HTTPTransport(transport),
 	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to create minio client: %w", err)

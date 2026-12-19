@@ -7,6 +7,7 @@ import (
 	"github.com/agnathor/finances-go/internal/domain"
 	"github.com/agnathor/finances-go/internal/interfaces/api/dto"
 	"github.com/agnathor/finances-go/internal/interfaces/api/validator"
+	"github.com/agnathor/finances-go/internal/observability"
 	"github.com/agnathor/finances-go/pkg/response"
 )
 
@@ -27,7 +28,7 @@ func (h *AuthHandler) Register(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusBadRequest, err.Error())
 	}
 
-	user, tokens, err := h.authService.Register(c.Context(), req.Email, req.Password, req.Name)
+	user, tokens, err := h.authService.Register(c.UserContext(), req.Email, req.Password, req.Name)
 	if err != nil {
 		if err == domain.ErrConflict {
 			return response.Error(c, fiber.StatusConflict, "email already registered")
@@ -35,6 +36,7 @@ func (h *AuthHandler) Register(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusInternalServerError, "registration failed")
 	}
 
+	c.SetUserContext(observability.WithUser(c.UserContext(), user.ID))
 	return response.Created(c, dto.AuthResponse{
 		User:         mapUserToResponse(user),
 		AccessToken:  tokens.AccessToken,
@@ -52,7 +54,7 @@ func (h *AuthHandler) Login(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusBadRequest, err.Error())
 	}
 
-	user, tokens, err := h.authService.Login(c.Context(), req.Email, req.Password)
+	user, tokens, err := h.authService.Login(c.UserContext(), req.Email, req.Password)
 	if err != nil {
 		if err == domain.ErrInvalidCredentials {
 			return response.Error(c, fiber.StatusUnauthorized, "invalid email or password")
@@ -60,6 +62,7 @@ func (h *AuthHandler) Login(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusInternalServerError, "login failed")
 	}
 
+	c.SetUserContext(observability.WithUser(c.UserContext(), user.ID))
 	return response.JSON(c, fiber.StatusOK, dto.AuthResponse{
 		User:         mapUserToResponse(user),
 		AccessToken:  tokens.AccessToken,
@@ -77,7 +80,7 @@ func (h *AuthHandler) RefreshToken(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusBadRequest, err.Error())
 	}
 
-	tokens, err := h.authService.RefreshToken(c.Context(), req.RefreshToken)
+	tokens, err := h.authService.RefreshToken(c.UserContext(), req.RefreshToken)
 	if err != nil {
 		if err == domain.ErrTokenInvalid || err == domain.ErrTokenExpired {
 			return response.Error(c, fiber.StatusUnauthorized, "invalid or expired refresh token")
@@ -103,7 +106,7 @@ func (h *AuthHandler) Logout(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusBadRequest, err.Error())
 	}
 
-	if err := h.authService.Logout(c.Context(), userID, req.RefreshToken); err != nil {
+	if err := h.authService.Logout(c.UserContext(), userID, req.RefreshToken); err != nil {
 		return response.Error(c, fiber.StatusInternalServerError, "logout failed")
 	}
 
@@ -123,7 +126,7 @@ func (h *AuthHandler) ForgotPassword(c *fiber.Ctx) error {
 
 	resetURL := c.Locals("password_reset_url").(string)
 
-	if err := h.authService.ForgotPassword(c.Context(), req.Email, resetURL); err != nil {
+	if err := h.authService.ForgotPassword(c.UserContext(), req.Email, resetURL); err != nil {
 		return response.Error(c, fiber.StatusInternalServerError, "failed to send recovery email")
 	}
 
@@ -141,7 +144,7 @@ func (h *AuthHandler) ResetPassword(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusBadRequest, err.Error())
 	}
 
-	err := h.authService.ResetPassword(c.Context(), req.Token, req.Password)
+	err := h.authService.ResetPassword(c.UserContext(), req.Token, req.Password)
 	if err != nil {
 		if err == domain.ErrTokenInvalid {
 			return response.Error(c, fiber.StatusBadRequest, "invalid or expired reset token")

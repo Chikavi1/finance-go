@@ -38,6 +38,9 @@ Cambiar el Compose no detiene los contenedores de servicios anteriores. Antes
 de retirarlos, identifica los contenedores y volumenes en uso y verifica los
 respaldos; no elimines volumenes que puedan contener datos necesarios.
 
+La configuracion de trazas, metricas y logs esta documentada en
+[Observabilidad](docs/observability.md).
+
 ## Migraciones
 
 Migrar con una sola orden (usa Docker, no requiere `migrate` local):

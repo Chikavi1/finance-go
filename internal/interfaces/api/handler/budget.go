@@ -32,7 +32,7 @@ func (h *BudgetHandler) Create(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusBadRequest, err.Error())
 	}
 
-	budget, err := h.budgetService.Create(c.Context(), userID, req.CategoryID, req.Amount, req.Month, req.Year)
+	budget, err := h.budgetService.Create(c.UserContext(), userID, req.CategoryID, req.Amount, req.Month, req.Year)
 	if err != nil {
 		return response.Error(c, fiber.StatusInternalServerError, "failed to create budget")
 	}
@@ -44,7 +44,7 @@ func (h *BudgetHandler) GetByID(c *fiber.Ctx) error {
 	userID := middleware.GetUserID(c)
 	budgetID := c.Params("id")
 
-	budget, err := h.budgetService.GetByID(c.Context(), userID, budgetID)
+	budget, err := h.budgetService.GetByID(c.UserContext(), userID, budgetID)
 	if err != nil {
 		if err == domain.ErrNotFound {
 			return response.Error(c, fiber.StatusNotFound, "budget not found")
@@ -65,9 +65,9 @@ func (h *BudgetHandler) GetAll(c *fiber.Ctx) error {
 	var err error
 
 	if month > 0 && year > 0 {
-		budgets, err = h.budgetService.GetByMonthYear(c.Context(), userID, int32(month), int32(year))
+		budgets, err = h.budgetService.GetByMonthYear(c.UserContext(), userID, int32(month), int32(year))
 	} else {
-		budgets, err = h.budgetService.GetAll(c.Context(), userID)
+		budgets, err = h.budgetService.GetAll(c.UserContext(), userID)
 	}
 
 	if err != nil {
@@ -94,7 +94,7 @@ func (h *BudgetHandler) Update(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusBadRequest, err.Error())
 	}
 
-	budget, err := h.budgetService.Update(c.Context(), userID, budgetID, req.Amount, req.Spent)
+	budget, err := h.budgetService.Update(c.UserContext(), userID, budgetID, req.Amount, req.Spent)
 	if err != nil {
 		if err == domain.ErrNotFound {
 			return response.Error(c, fiber.StatusNotFound, "budget not found")
@@ -109,7 +109,7 @@ func (h *BudgetHandler) Delete(c *fiber.Ctx) error {
 	userID := middleware.GetUserID(c)
 	budgetID := c.Params("id")
 
-	if err := h.budgetService.Delete(c.Context(), userID, budgetID); err != nil {
+	if err := h.budgetService.Delete(c.UserContext(), userID, budgetID); err != nil {
 		if err == domain.ErrNotFound {
 			return response.Error(c, fiber.StatusNotFound, "budget not found")
 		}

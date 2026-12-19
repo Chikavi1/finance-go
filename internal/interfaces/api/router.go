@@ -5,6 +5,7 @@ import (
 	"github.com/gofiber/fiber/v2/middleware/cors"
 	"github.com/gofiber/fiber/v2/middleware/limiter"
 	"github.com/gofiber/fiber/v2/middleware/requestid"
+	"github.com/gofiber/fiber/v2/utils"
 	"github.com/gofiber/swagger"
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -39,7 +40,7 @@ type Dependencies struct {
 	Cfg config.Config
 }
 
-func NewRouter(deps Dependencies) *fiber.App {
+func NewRouter(deps Dependencies) (*fiber.App, error) {
 	cfg := deps.Cfg
 
 	app := fiber.New(fiber.Config{
@@ -50,9 +51,13 @@ func NewRouter(deps Dependencies) *fiber.App {
 		ErrorHandler:   errorHandler,
 	})
 
-	app.Use(requestid.New())
+	telemetry, err := middleware.RequestTelemetry()
+	if err != nil {
+		return nil, err
+	}
+	app.Use(requestid.New(requestid.Config{Generator: utils.UUIDv4}))
+	app.Use(telemetry)
 	app.Use(middleware.Recovery())
-	app.Use(middleware.RequestLogger())
 	app.Use(cors.New(cors.Config{
 		AllowOrigins: cfg.App.CORSAllowedOrigins,
 		AllowMethods: "GET,POST,PUT,PATCH,DELETE,OPTIONS",
@@ -195,7 +200,6 @@ func NewRouter(deps Dependencies) *fiber.App {
 	goalsGroup.Get("/:id/contributions", goalHandler.GetContributions)
 	goalsGroup.Delete("/:id/contributions/:contributionId", goalHandler.DeleteContribution)
 
-
 	debtsGroup := api.Group("/debts", middleware.AuthRequired(jwtManager))
 	debtsGroup.Post("/", debtHandler.Create)
 	debtsGroup.Get("/", debtHandler.GetAll)
@@ -230,7 +234,7 @@ func NewRouter(deps Dependencies) *fiber.App {
 
 	api.Get("/swagger/*", swagger.HandlerDefault)
 
-	return app
+	return app, nil
 }
 
 func errorHandler(c *fiber.Ctx, err error) error {

@@ -65,7 +65,7 @@ func (h *AttachmentHandler) Upload(c *fiber.Ctx) error {
 		}
 	}
 
-	att, err := h.attachmentService.Create(c.Context(), userID, txID, file.Filename, mimeType, data)
+	att, err := h.attachmentService.Create(c.UserContext(), userID, txID, file.Filename, mimeType, data)
 	if err != nil {
 		return response.Error(c, fiber.StatusInternalServerError, "failed to upload file")
 	}
@@ -77,7 +77,7 @@ func (h *AttachmentHandler) GetByID(c *fiber.Ctx) error {
 	userID := middleware.GetUserID(c)
 	id := c.Params("id")
 
-	att, err := h.attachmentService.GetByID(c.Context(), userID, id)
+	att, err := h.attachmentService.GetByID(c.UserContext(), userID, id)
 	if err != nil {
 		if err == domain.ErrNotFound {
 			return response.Error(c, fiber.StatusNotFound, "attachment not found")
@@ -92,7 +92,7 @@ func (h *AttachmentHandler) GetByTransactionID(c *fiber.Ctx) error {
 	userID := middleware.GetUserID(c)
 	transactionID := c.Params("transactionId")
 
-	attachments, err := h.attachmentService.GetByTransactionID(c.Context(), userID, transactionID)
+	attachments, err := h.attachmentService.GetByTransactionID(c.UserContext(), userID, transactionID)
 	if err != nil {
 		return response.Error(c, fiber.StatusInternalServerError, "failed to get attachments")
 	}
@@ -109,7 +109,7 @@ func (h *AttachmentHandler) Delete(c *fiber.Ctx) error {
 	userID := middleware.GetUserID(c)
 	id := c.Params("id")
 
-	if err := h.attachmentService.Delete(c.Context(), userID, id); err != nil {
+	if err := h.attachmentService.Delete(c.UserContext(), userID, id); err != nil {
 		if err == domain.ErrNotFound {
 			return response.Error(c, fiber.StatusNotFound, "attachment not found")
 		}

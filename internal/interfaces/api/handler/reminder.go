@@ -41,7 +41,7 @@ func (h *ReminderHandler) Create(c *fiber.Ctx) error {
 	}
 
 	dayOfMonth := resolveReminderDayOfMonth(req.DayOfMonth, dueDate)
-	reminder, err := h.reminderService.Create(c.Context(), userID, req.Title, req.Amount, dueDate, reminderTime, domain.ReminderRecurrenceType(req.RecurrenceType), dayOfMonth, domain.ReminderStatus(req.Status), req.RelatedType, req.RelatedID, req.Notes)
+	reminder, err := h.reminderService.Create(c.UserContext(), userID, req.Title, req.Amount, dueDate, reminderTime, domain.ReminderRecurrenceType(req.RecurrenceType), dayOfMonth, domain.ReminderStatus(req.Status), req.RelatedType, req.RelatedID, req.Notes)
 	if err != nil {
 		return response.Error(c, fiber.StatusInternalServerError, "failed to create reminder")
 	}
@@ -51,7 +51,7 @@ func (h *ReminderHandler) Create(c *fiber.Ctx) error {
 
 func (h *ReminderHandler) GetAll(c *fiber.Ctx) error {
 	userID := middleware.GetUserID(c)
-	reminders, err := h.reminderService.GetAll(c.Context(), userID, c.QueryBool("include_done"))
+	reminders, err := h.reminderService.GetAll(c.UserContext(), userID, c.QueryBool("include_done"))
 	if err != nil {
 		return response.Error(c, fiber.StatusInternalServerError, "failed to get reminders")
 	}
@@ -65,7 +65,7 @@ func (h *ReminderHandler) GetAll(c *fiber.Ctx) error {
 
 func (h *ReminderHandler) GetByID(c *fiber.Ctx) error {
 	userID := middleware.GetUserID(c)
-	reminder, err := h.reminderService.GetByID(c.Context(), userID, c.Params("id"))
+	reminder, err := h.reminderService.GetByID(c.UserContext(), userID, c.Params("id"))
 	if err != nil {
 		if err == domain.ErrNotFound {
 			return response.Error(c, fiber.StatusNotFound, "reminder not found")
@@ -95,7 +95,7 @@ func (h *ReminderHandler) Update(c *fiber.Ctx) error {
 	}
 
 	dayOfMonth := resolveReminderDayOfMonth(req.DayOfMonth, dueDate)
-	reminder, err := h.reminderService.Update(c.Context(), userID, c.Params("id"), req.Title, req.Amount, dueDate, reminderTime, domain.ReminderRecurrenceType(req.RecurrenceType), dayOfMonth, domain.ReminderStatus(req.Status), req.RelatedType, req.RelatedID, req.Notes)
+	reminder, err := h.reminderService.Update(c.UserContext(), userID, c.Params("id"), req.Title, req.Amount, dueDate, reminderTime, domain.ReminderRecurrenceType(req.RecurrenceType), dayOfMonth, domain.ReminderStatus(req.Status), req.RelatedType, req.RelatedID, req.Notes)
 	if err != nil {
 		if err == domain.ErrNotFound {
 			return response.Error(c, fiber.StatusNotFound, "reminder not found")
@@ -107,7 +107,7 @@ func (h *ReminderHandler) Update(c *fiber.Ctx) error {
 
 func (h *ReminderHandler) Delete(c *fiber.Ctx) error {
 	userID := middleware.GetUserID(c)
-	if err := h.reminderService.Delete(c.Context(), userID, c.Params("id")); err != nil {
+	if err := h.reminderService.Delete(c.UserContext(), userID, c.Params("id")); err != nil {
 		if err == domain.ErrNotFound {
 			return response.Error(c, fiber.StatusNotFound, "reminder not found")
 		}
@@ -124,21 +124,21 @@ func mapReminderToResponse(reminder *domain.Reminder) dto.ReminderResponse {
 	}
 
 	return dto.ReminderResponse{
-		ID:          reminder.ID,
-		UserID:      reminder.UserID,
-		Title:       reminder.Title,
-		Amount:      reminder.Amount,
-		DueDate:     reminder.DueDate.Format("2006-01-02"),
-		ReminderTime: reminder.ReminderTime,
-		RecurrenceType: string(reminder.RecurrenceType),
-		DayOfMonth: reminder.DayOfMonth,
-		Status:      string(reminder.Status),
-		RelatedType: reminder.RelatedType,
-		RelatedID:   reminder.RelatedID,
-		Notes:       reminder.Notes,
+		ID:                 reminder.ID,
+		UserID:             reminder.UserID,
+		Title:              reminder.Title,
+		Amount:             reminder.Amount,
+		DueDate:            reminder.DueDate.Format("2006-01-02"),
+		ReminderTime:       reminder.ReminderTime,
+		RecurrenceType:     string(reminder.RecurrenceType),
+		DayOfMonth:         reminder.DayOfMonth,
+		Status:             string(reminder.Status),
+		RelatedType:        reminder.RelatedType,
+		RelatedID:          reminder.RelatedID,
+		Notes:              reminder.Notes,
 		NotificationSentAt: notificationSentAt,
-		CreatedAt:   reminder.CreatedAt.Format(time.RFC3339),
-		UpdatedAt:   reminder.UpdatedAt.Format(time.RFC3339),
+		CreatedAt:          reminder.CreatedAt.Format(time.RFC3339),
+		UpdatedAt:          reminder.UpdatedAt.Format(time.RFC3339),
 	}
 }
 

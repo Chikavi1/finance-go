@@ -20,7 +20,7 @@ func NewDashboardHandler(dashboardService dashboard.Service) *DashboardHandler {
 func (h *DashboardHandler) GetDashboard(c *fiber.Ctx) error {
 	userID := middleware.GetUserID(c)
 
-	data, err := h.dashboardService.GetDashboard(c.Context(), userID)
+	data, err := h.dashboardService.GetDashboard(c.UserContext(), userID)
 	if err != nil {
 		return response.Error(c, fiber.StatusInternalServerError, "failed to get dashboard data")
 	}

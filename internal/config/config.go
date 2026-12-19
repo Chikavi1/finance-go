@@ -2,21 +2,24 @@ package config
 
 import (
 	"fmt"
+	"net"
 	"os"
+	"strconv"
 	"time"
 
 	"github.com/spf13/viper"
 )
 
 type Config struct {
-	Server   ServerConfig
-	Database DatabaseConfig
-	Redis    RedisConfig
-	JWT      JWTConfig
-	MinIO    MinIOConfig
-	Asynq    AsynqConfig
-	Email    EmailConfig
-	App      AppConfig
+	Server    ServerConfig
+	Database  DatabaseConfig
+	Redis     RedisConfig
+	JWT       JWTConfig
+	MinIO     MinIOConfig
+	Asynq     AsynqConfig
+	Email     EmailConfig
+	App       AppConfig
+	Telemetry TelemetryConfig
 }
 
 type ServerConfig struct {
@@ -25,14 +28,14 @@ type ServerConfig struct {
 }
 
 type DatabaseConfig struct {
-	Host           string
-	Port           string
-	User           string
-	Password       string
-	Name           string
-	SSLMode        string
-	MaxConns       int
-	MinConns       int
+	Host     string
+	Port     string
+	User     string
+	Password string
+	Name     string
+	SSLMode  string
+	MaxConns int
+	MinConns int
 }
 
 type RedisConfig struct {
@@ -44,10 +47,10 @@ type RedisConfig struct {
 }
 
 type JWTConfig struct {
-	Secret             string
-	AccessExpiration   time.Duration
-	RefreshExpiration  time.Duration
-	ResetExpiration    time.Duration
+	Secret            string
+	AccessExpiration  time.Duration
+	RefreshExpiration time.Duration
+	ResetExpiration   time.Duration
 }
 
 type MinIOConfig struct {
@@ -63,21 +66,41 @@ type AsynqConfig struct {
 }
 
 type EmailConfig struct {
-	SMTPHost                 string
-	SMTPPort                 string
-	SMTPUser                 string
-	SMTPPass                 string
-	SMTPFrom                 string
-	ReportNotificationEmail  string
+	SMTPHost                string
+	SMTPPort                string
+	SMTPUser                string
+	SMTPPass                string
+	SMTPFrom                string
+	ReportNotificationEmail string
 }
 
 type AppConfig struct {
-	Name             string
-	Env              string
-	LogLevel         string
-	LogFormat        string
+	Name               string
+	Env                string
+	LogLevel           string
+	LogFormat          string
 	CORSAllowedOrigins string
-	FrontendURL      string
+	FrontendURL        string
+}
+
+type TelemetryConfig struct {
+	ServiceName        string
+	ServiceNamespace   string
+	ServiceVersion     string
+	ResourceAttributes string
+	Environment        string
+	Endpoint           string
+	Protocol           string
+	Insecure           bool
+	TracingEnabled     bool
+	MetricsEnabled     bool
+	Sampler            string
+	SamplingRatio      float64
+	ExportTimeout      time.Duration
+	MetricInterval     time.Duration
+	BatchDelay         time.Duration
+	BatchQueueSize     int
+	BatchSize          int
 }
 
 func Load() (*Config, error) {
@@ -127,6 +150,22 @@ func Load() (*Config, error) {
 	v.SetDefault("LOG_FORMAT", "auto")
 	v.SetDefault("CORS_ALLOWED_ORIGINS", "*")
 	v.SetDefault("FRONTEND_URL", "http://localhost:5173")
+	v.SetDefault("OTEL_SERVICE_NAME", "finances-api")
+	v.SetDefault("OTEL_SERVICE_NAMESPACE", "finances")
+	v.SetDefault("OTEL_SERVICE_VERSION", "unknown")
+	v.SetDefault("OTEL_RESOURCE_ATTRIBUTES", "")
+	v.SetDefault("OTEL_EXPORTER_OTLP_ENDPOINT", "localhost:4317")
+	v.SetDefault("OTEL_EXPORTER_OTLP_PROTOCOL", "grpc")
+	v.SetDefault("OTEL_EXPORTER_OTLP_INSECURE", false)
+	v.SetDefault("OTEL_TRACES_ENABLED", false)
+	v.SetDefault("OTEL_METRICS_ENABLED", false)
+	v.SetDefault("OTEL_TRACES_SAMPLER", "parentbased_traceidratio")
+	v.SetDefault("OTEL_TRACES_SAMPLER_ARG", "0.1")
+	v.SetDefault("OTEL_EXPORTER_OTLP_TIMEOUT", "10000")
+	v.SetDefault("OTEL_METRICS_EXPORT_INTERVAL", "60000")
+	v.SetDefault("OTEL_BSP_SCHEDULE_DELAY", "5000")
+	v.SetDefault("OTEL_BSP_MAX_QUEUE_SIZE", "2048")
+	v.SetDefault("OTEL_BSP_MAX_EXPORT_BATCH_SIZE", "512")
 
 	if _, err := os.Stat(".env"); err == nil {
 		if err := v.ReadInConfig(); err != nil {
@@ -162,6 +201,11 @@ func Load() (*Config, error) {
 	resetExp, err := time.ParseDuration(v.GetString("JWT_RESET_EXPIRATION"))
 	if err != nil {
 		return nil, fmt.Errorf("invalid JWT_RESET_EXPIRATION: %w", err)
+	}
+
+	telemetry, err := loadTelemetry(v)
+	if err != nil {
+		return nil, err
 	}
 
 	cfg := &Config{
@@ -218,7 +262,89 @@ func Load() (*Config, error) {
 			CORSAllowedOrigins: v.GetString("CORS_ALLOWED_ORIGINS"),
 			FrontendURL:        v.GetString("FRONTEND_URL"),
 		},
+		Telemetry: telemetry,
 	}
 
+	return cfg, nil
+}
+
+func loadTelemetry(v *viper.Viper) (TelemetryConfig, error) {
+	boolValue := func(key string) (bool, error) {
+		value, err := strconv.ParseBool(v.GetString(key))
+		if err != nil {
+			return false, fmt.Errorf("invalid %s: expected true or false", key)
+		}
+		return value, nil
+	}
+	positiveInt := func(key string) (int, error) {
+		value, err := strconv.Atoi(v.GetString(key))
+		if err != nil || value <= 0 {
+			return 0, fmt.Errorf("invalid %s: expected a positive integer", key)
+		}
+		return value, nil
+	}
+
+	cfg := TelemetryConfig{
+		ServiceName:        v.GetString("OTEL_SERVICE_NAME"),
+		ServiceNamespace:   v.GetString("OTEL_SERVICE_NAMESPACE"),
+		ServiceVersion:     v.GetString("OTEL_SERVICE_VERSION"),
+		ResourceAttributes: v.GetString("OTEL_RESOURCE_ATTRIBUTES"),
+		Environment:        v.GetString("APP_ENV"),
+		Endpoint:           v.GetString("OTEL_EXPORTER_OTLP_ENDPOINT"),
+		Protocol:           v.GetString("OTEL_EXPORTER_OTLP_PROTOCOL"),
+		Sampler:            v.GetString("OTEL_TRACES_SAMPLER"),
+	}
+	var err error
+	if cfg.Insecure, err = boolValue("OTEL_EXPORTER_OTLP_INSECURE"); err != nil {
+		return cfg, err
+	}
+	if cfg.TracingEnabled, err = boolValue("OTEL_TRACES_ENABLED"); err != nil {
+		return cfg, err
+	}
+	if cfg.MetricsEnabled, err = boolValue("OTEL_METRICS_ENABLED"); err != nil {
+		return cfg, err
+	}
+	if cfg.ServiceName == "" || cfg.Protocol != "grpc" {
+		return cfg, fmt.Errorf("OTEL_SERVICE_NAME must not be empty and OTEL_EXPORTER_OTLP_PROTOCOL must be grpc")
+	}
+	if _, _, err := net.SplitHostPort(cfg.Endpoint); err != nil {
+		return cfg, fmt.Errorf("OTEL_EXPORTER_OTLP_ENDPOINT must use host:port")
+	}
+	switch cfg.Sampler {
+	case "always_on", "always_off", "traceidratio", "parentbased_traceidratio", "parentbased_always_on", "parentbased_always_off":
+	default:
+		return cfg, fmt.Errorf("unsupported OTEL_TRACES_SAMPLER")
+	}
+	cfg.SamplingRatio, err = strconv.ParseFloat(v.GetString("OTEL_TRACES_SAMPLER_ARG"), 64)
+	if err != nil || cfg.SamplingRatio < 0 || cfg.SamplingRatio > 1 || cfg.SamplingRatio != cfg.SamplingRatio {
+		return cfg, fmt.Errorf("OTEL_TRACES_SAMPLER_ARG must be between 0 and 1")
+	}
+	timeout, err := positiveInt("OTEL_EXPORTER_OTLP_TIMEOUT")
+	if err != nil {
+		return cfg, err
+	}
+	interval, err := positiveInt("OTEL_METRICS_EXPORT_INTERVAL")
+	if err != nil {
+		return cfg, err
+	}
+	delay, err := positiveInt("OTEL_BSP_SCHEDULE_DELAY")
+	if err != nil {
+		return cfg, err
+	}
+	if cfg.BatchQueueSize, err = positiveInt("OTEL_BSP_MAX_QUEUE_SIZE"); err != nil {
+		return cfg, err
+	}
+	if cfg.BatchSize, err = positiveInt("OTEL_BSP_MAX_EXPORT_BATCH_SIZE"); err != nil {
+		return cfg, err
+	}
+	if cfg.BatchSize > cfg.BatchQueueSize {
+		return cfg, fmt.Errorf("OTEL_BSP_MAX_EXPORT_BATCH_SIZE exceeds OTEL_BSP_MAX_QUEUE_SIZE")
+	}
+	cfg.ExportTimeout = time.Duration(timeout) * time.Millisecond
+	cfg.MetricInterval = time.Duration(interval) * time.Millisecond
+	cfg.BatchDelay = time.Duration(delay) * time.Millisecond
+	if cfg.ExportTimeout <= 0 || cfg.MetricInterval <= 0 || cfg.BatchDelay <= 0 {
+		return cfg, fmt.Errorf("telemetry duration is out of range")
+	}
 	return cfg, nil
 }

@@ -11,6 +11,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/agnathor/finances-go/internal/config"
+	"github.com/agnathor/finances-go/internal/observability"
 	"github.com/agnathor/finances-go/pkg/logger"
 )
 
@@ -20,6 +21,10 @@ func NewPostgresPool(cfg config.DatabaseConfig) (*pgxpool.Pool, error) {
 		return nil, fmt.Errorf("failed to parse database URL: %w", err)
 	}
 
+	poolCfg.ConnConfig.Tracer, err = observability.NewPostgresTracer()
+	if err != nil {
+		return nil, err
+	}
 	poolCfg.MaxConns = int32(cfg.MaxConns)
 	poolCfg.MinConns = int32(cfg.MinConns)
 	poolCfg.MaxConnLifetime = 30 * time.Minute

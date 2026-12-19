@@ -1,5 +1,5 @@
 # Binaries
-api
+/api
 *.exe
 *.exe~
 *.dll
