@@ -68,9 +68,10 @@ type EmailConfig struct {
 }
 
 type AppConfig struct {
-	Name               string
-	Env                string
-	LogLevel           string
+	Name             string
+	Env              string
+	LogLevel         string
+	LogFormat        string
 	CORSAllowedOrigins string
 	FrontendURL        string
 }
@@ -117,6 +118,7 @@ func Load() (*Config, error) {
 	v.SetDefault("APP_NAME", "Finances API")
 	v.SetDefault("APP_ENV", "development")
 	v.SetDefault("LOG_LEVEL", "debug")
+	v.SetDefault("LOG_FORMAT", "auto")
 	v.SetDefault("CORS_ALLOWED_ORIGINS", "*")
 	v.SetDefault("FRONTEND_URL", "http://localhost:5173")
 	v.SetDefault("ENCRYPTION_KEY", "")
@@ -188,6 +190,7 @@ func Load() (*Config, error) {
 			Name:               v.GetString("APP_NAME"),
 			Env:                v.GetString("APP_ENV"),
 			LogLevel:           v.GetString("LOG_LEVEL"),
+			LogFormat:          v.GetString("LOG_FORMAT"),
 			CORSAllowedOrigins: v.GetString("CORS_ALLOWED_ORIGINS"),
 			FrontendURL:        v.GetString("FRONTEND_URL"),
 		},

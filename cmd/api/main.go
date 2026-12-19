@@ -27,7 +27,7 @@ func main() {
 		panic(fmt.Sprintf("failed to load config: %v", err))
 	}
 
-	logger.Init(cfg.App.LogLevel)
+	logger.InitWithFormat(cfg.App.LogLevel, cfg.App.LogFormat, cfg.App.Env)
 	defer logger.Sync()
 
 	log := logger.Get()
