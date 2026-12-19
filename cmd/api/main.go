@@ -19,6 +19,7 @@ import (
 	emailInfra "github.com/agnathor/finances-go/internal/infrastructure/email"
 	api "github.com/agnathor/finances-go/internal/interfaces/api"
 	"github.com/agnathor/finances-go/internal/observability"
+	"github.com/agnathor/finances-go/internal/security/encryption"
 	"github.com/agnathor/finances-go/pkg/logger"
 )
 
@@ -55,16 +56,28 @@ func run() (runErr error) {
 	log = logger.Get()
 	log.Info("starting server", zap.String("env", cfg.App.Env))
 
+	crypt, err := encryption.NewFromString(cfg.EncryptionKey)
+	if err != nil {
+		return fmt.Errorf("failed to initialize financial data encryption: %w", err)
+	}
+
 	db, err := database.NewPostgresPool(cfg.Database)
 	if err != nil {
 		return fmt.Errorf("failed to connect to database: %w", err)
 	}
 	defer db.Close()
 
-	if err := database.RunMigrations(db, "migrations"); err != nil {
-		return fmt.Errorf("failed to run migrations: %w", err)
+	if cfg.Database.AutoMigrate {
+		if err := database.RunMigrations(db, "migrations"); err != nil {
+			return fmt.Errorf("failed to run migrations: %w", err)
+		}
+		database.EnsureReminderSchema(context.Background(), db, log)
 	}
-	database.EnsureReminderSchema(context.Background(), db, log)
+	if cfg.Database.AutoMigrate {
+		if err := database.BackfillEncryptedFinancialData(context.Background(), db, crypt); err != nil {
+			return fmt.Errorf("failed to encrypt existing financial data: %w", err)
+		}
+	}
 
 	rdb, err := cache.NewRedisClient(cfg.Redis)
 	if err != nil {

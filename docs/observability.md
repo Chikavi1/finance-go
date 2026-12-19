@@ -10,10 +10,10 @@ hay organizacion ni tenant en el modelo de autenticacion actual.
 
 La integracion de Fiber se implementa en el proyecto: la version examinada de
 `otelfiber` captura URL completas, consultas y datos de autenticacion que no
-queremos exportar. No se usa simultaneamente con ese middleware. Las llamadas
-HTTP de MinIO usan `otelhttp` con un transporte que oculta rutas, consultas y
-errores al instrumentalizador, pero conserva la peticion original para MinIO.
-SMTP tiene un span local; SMTP no propaga W3C Trace Context.
+queremos exportar. No se usa simultaneamente con ese middleware. El transporte
+HTTP reutilizable basado en `otelhttp` oculta rutas, consultas y errores, pero
+actualmente no hay un cliente de almacenamiento conectado a la API. SMTP tiene
+un span local; SMTP no propaga W3C Trace Context.
 
 Zap escribe logs JSON a stdout, con `service.name`, `service.version` y
 `deployment.environment`. `logger.ForContext(ctx)` agrega `trace_id`, `span_id`,
@@ -130,7 +130,7 @@ Baggage no se habilita por defecto porque podria contener datos sensibles.
 - `db.client.operations`, `db.client.errors` y
   `db.client.operation.duration`, con operacion y resultado limitados.
 - Metricas de runtime `go.*` proporcionadas por la instrumentacion oficial.
-- Metricas HTTP de cliente proporcionadas por `otelhttp` para MinIO.
+- Metricas HTTP de cliente si se conecta el transporte `otelhttp` a un cliente.
 
 Las duraciones son histogramas en segundos. `http.response.status_code`
 permite desglosar peticiones por codigo. No agregar IDs, rutas concretas,
@@ -186,5 +186,4 @@ Fiber v2/fasthttp no proporciona cancelacion fiable por desconexion individual
 del cliente. El contexto se cancela al terminar la peticion y conserva la
 senal de cierre del servidor, pero no promete cancelacion inmediata por
 desconexion. `net/smtp` tampoco cancela una llamada ya iniciada. El Collector,
-la recoleccion de stdout y la conexion real a MinIO deben verificarse en el
-entorno de despliegue.
+la recoleccion de stdout deben verificarse en el entorno de despliegue.

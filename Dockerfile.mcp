@@ -1,0 +1,17 @@
+FROM golang:1.26-alpine AS builder
+RUN apk add --no-cache ca-certificates
+WORKDIR /app
+COPY go.mod go.sum ./
+RUN go mod download
+COPY . .
+RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags="-w -s" -o /app/bin/finai-mcp ./cmd/finai-mcp
+
+FROM alpine:3.21
+RUN apk add --no-cache ca-certificates
+RUN addgroup -S app && adduser -S app -G app
+WORKDIR /app
+COPY --from=builder /app/bin/finai-mcp /usr/local/bin/finai-mcp
+RUN mkdir -p /data && chown app:app /data
+USER app
+EXPOSE 8090
+ENTRYPOINT ["finai-mcp"]

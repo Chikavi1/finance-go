@@ -8,6 +8,9 @@ import (
 func TestProductionRequiresDatabaseComponents(t *testing.T) {
 	t.Chdir(t.TempDir())
 	t.Setenv("APP_ENV", "production")
+	t.Setenv("JWT_SECRET", "test-secret-with-at-least-32-characters")
+	t.Setenv("ENCRYPTION_KEY", "test-key")
+	t.Setenv("CORS_ALLOWED_ORIGINS", "https://example.test")
 	for _, key := range []string{
 		"DATABASE_HOST", "DATABASE_PORT", "DATABASE_USER",
 		"DATABASE_PASSWORD", "DATABASE_NAME", "DATABASE_SSLMODE",
@@ -26,6 +29,25 @@ func TestProductionRequiresDatabaseComponents(t *testing.T) {
 	}
 	if cfg.Database.Password != "test-password" {
 		t.Fatal("configured password was not loaded")
+	}
+	if cfg.Database.AutoMigrate {
+		t.Fatal("automatic migrations must be disabled by default in production")
+	}
+	t.Setenv("DATABASE_AUTO_MIGRATE", "true")
+	cfg, err = Load()
+	if err != nil || !cfg.Database.AutoMigrate {
+		t.Fatal("explicitly enabled migrations were not honored")
+	}
+}
+
+func TestProductionMCPDoesNotRequireDatabaseOrEncryptionKey(t *testing.T) {
+	t.Chdir(t.TempDir())
+	t.Setenv("APP_ENV", "production")
+	t.Setenv("FINAI_CONFIG_ROLE", "mcp")
+	t.Setenv("JWT_SECRET", "test-secret-with-at-least-32-characters")
+	t.Setenv("CORS_ALLOWED_ORIGINS", "https://example.test")
+	if _, err := Load(); err != nil {
+		t.Fatalf("MCP configuration unexpectedly required database credentials: %v", err)
 	}
 }
 
