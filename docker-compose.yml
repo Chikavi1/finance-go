@@ -9,6 +9,7 @@ services:
 
     environment:
       - APP_ENV=${APP_ENV:-development}
+      - LOG_FORMAT=${LOG_FORMAT:-auto}
       - SERVER_PORT=${SERVER_PORT:-8080}
       - DATABASE_HOST=db
       - DATABASE_PORT=5432

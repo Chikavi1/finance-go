@@ -16,6 +16,25 @@ Levantar todo:
 docker compose up -d --build
 ```
 
+## Produccion
+
+`docker-compose.prod.yml` levanta solo la API. Configura un archivo privado
+`.env.production` en el servidor, fuera del control de versiones, con permisos
+restringidos. Debe incluir `APP_ENV=production`, `DATABASE_URL` para la base
+de datos externa y un `JWT_SECRET` seguro. Configura tambien el almacenamiento
+externo (`MINIO_*`), SMTP y las demas variables que utilice tu instalacion;
+revisa `.env.example` como referencia, sin usar sus credenciales de ejemplo.
+Las variables del archivo quedan disponibles en el entorno del contenedor y
+pueden ser leidas por quien tenga acceso administrativo a Docker.
+
+```bash
+docker compose -f docker-compose.prod.yml up -d --build
+```
+
+Cambiar el Compose no detiene los contenedores de servicios anteriores. Antes
+de retirarlos, identifica los contenedores y volumenes en uso y verifica los
+respaldos; no elimines volumenes que puedan contener datos necesarios.
+
 ## Migraciones
 
 Migrar con una sola orden (usa Docker, no requiere `migrate` local):
