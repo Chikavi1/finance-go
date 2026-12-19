@@ -25,7 +25,6 @@ type ServerConfig struct {
 }
 
 type DatabaseConfig struct {
-	URL            string
 	Host           string
 	Port           string
 	User           string
@@ -93,7 +92,6 @@ func Load() (*Config, error) {
 
 	v.SetDefault("SERVER_PORT", "8080")
 	v.SetDefault("SERVER_HOST", "0.0.0.0")
-	v.SetDefault("DATABASE_URL", "postgres://finances:finances@localhost:5432/finances?sslmode=disable")
 	v.SetDefault("DATABASE_HOST", "localhost")
 	v.SetDefault("DATABASE_PORT", "5432")
 	v.SetDefault("DATABASE_USER", "finances")
@@ -136,6 +134,21 @@ func Load() (*Config, error) {
 		}
 	}
 
+	if v.GetString("APP_ENV") == "production" {
+		for _, key := range []string{
+			"DATABASE_HOST", "DATABASE_PORT", "DATABASE_USER",
+			"DATABASE_PASSWORD", "DATABASE_NAME", "DATABASE_SSLMODE",
+		} {
+			value, set := os.LookupEnv(key)
+			if !set && v.InConfig(key) {
+				value, set = v.GetString(key), true
+			}
+			if !set || value == "" {
+				return nil, fmt.Errorf("%s must be set in production", key)
+			}
+		}
+	}
+
 	accessExp, err := time.ParseDuration(v.GetString("JWT_ACCESS_EXPIRATION"))
 	if err != nil {
 		return nil, fmt.Errorf("invalid JWT_ACCESS_EXPIRATION: %w", err)
@@ -157,7 +170,6 @@ func Load() (*Config, error) {
 			Host: v.GetString("SERVER_HOST"),
 		},
 		Database: DatabaseConfig{
-			URL:      v.GetString("DATABASE_URL"),
 			Host:     v.GetString("DATABASE_HOST"),
 			Port:     v.GetString("DATABASE_PORT"),
 			User:     v.GetString("DATABASE_USER"),
