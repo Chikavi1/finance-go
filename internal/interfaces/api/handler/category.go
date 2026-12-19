@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"errors"
 	"github.com/gofiber/fiber/v2"
 
 	"github.com/agnathor/finances-go/internal/application/category"
@@ -99,6 +100,9 @@ func (h *CategoryHandler) Delete(c *fiber.Ctx) error {
 	if err := h.categoryService.Delete(c.Context(), userID, categoryID); err != nil {
 		if err == domain.ErrNotFound {
 			return response.Error(c, fiber.StatusNotFound, "category not found")
+		}
+		if errors.Is(err, domain.ErrConflict) {
+			return response.Error(c, fiber.StatusConflict, "no se puede eliminar: la categoría está usada por un presupuesto")
 		}
 		return response.Error(c, fiber.StatusInternalServerError, "failed to delete category")
 	}

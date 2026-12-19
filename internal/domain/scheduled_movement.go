@@ -11,8 +11,10 @@ const (
 	ScheduledMovementDaily    ScheduledMovementFrequency = "daily"
 	ScheduledMovementWeekdays ScheduledMovementFrequency = "weekdays"
 	ScheduledMovementWeekly   ScheduledMovementFrequency = "weekly"
+	ScheduledMovementBiweekly ScheduledMovementFrequency = "biweekly"
 	ScheduledMovementMonthly  ScheduledMovementFrequency = "monthly"
 	ScheduledMovementYearly   ScheduledMovementFrequency = "yearly"
+	ScheduledMovementCustom   ScheduledMovementFrequency = "custom"
 )
 
 type ScheduledMovement struct {

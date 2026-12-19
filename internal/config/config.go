@@ -3,6 +3,7 @@ package config
 import (
 	"fmt"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/spf13/viper"
@@ -13,10 +14,11 @@ type Config struct {
 	Database DatabaseConfig
 	Redis    RedisConfig
 	JWT      JWTConfig
-	MinIO    MinIOConfig
-	Asynq    AsynqConfig
-	Email    EmailConfig
-	App      AppConfig
+
+	Asynq         AsynqConfig
+	Email         EmailConfig
+	App           AppConfig
+	EncryptionKey string
 }
 
 type ServerConfig struct {
@@ -25,15 +27,16 @@ type ServerConfig struct {
 }
 
 type DatabaseConfig struct {
-	URL            string
-	Host           string
-	Port           string
-	User           string
-	Password       string
-	Name           string
-	SSLMode        string
-	MaxConns       int
-	MinConns       int
+	AutoMigrate bool
+	URL         string
+	Host        string
+	Port        string
+	User        string
+	Password    string
+	Name        string
+	SSLMode     string
+	MaxConns    int
+	MinConns    int
 }
 
 type RedisConfig struct {
@@ -45,18 +48,10 @@ type RedisConfig struct {
 }
 
 type JWTConfig struct {
-	Secret             string
-	AccessExpiration   time.Duration
-	RefreshExpiration  time.Duration
-	ResetExpiration    time.Duration
-}
-
-type MinIOConfig struct {
-	Endpoint  string
-	AccessKey string
-	SecretKey string
-	Bucket    string
-	UseSSL    bool
+	Secret            string
+	AccessExpiration  time.Duration
+	RefreshExpiration time.Duration
+	ResetExpiration   time.Duration
 }
 
 type AsynqConfig struct {
@@ -64,12 +59,12 @@ type AsynqConfig struct {
 }
 
 type EmailConfig struct {
-	SMTPHost                 string
-	SMTPPort                 string
-	SMTPUser                 string
-	SMTPPass                 string
-	SMTPFrom                 string
-	ReportNotificationEmail  string
+	SMTPHost                string
+	SMTPPort                string
+	SMTPUser                string
+	SMTPPass                string
+	SMTPFrom                string
+	ReportNotificationEmail string
 }
 
 type AppConfig struct {
@@ -78,7 +73,7 @@ type AppConfig struct {
 	LogLevel         string
 	LogFormat        string
 	CORSAllowedOrigins string
-	FrontendURL      string
+	FrontendURL        string
 }
 
 func Load() (*Config, error) {
@@ -100,6 +95,7 @@ func Load() (*Config, error) {
 	v.SetDefault("DATABASE_PASSWORD", "finances")
 	v.SetDefault("DATABASE_NAME", "finances")
 	v.SetDefault("DATABASE_SSLMODE", "disable")
+	v.SetDefault("DATABASE_AUTO_MIGRATE", true)
 	v.SetDefault("DATABASE_MAX_CONNS", 25)
 	v.SetDefault("DATABASE_MIN_CONNS", 5)
 	v.SetDefault("REDIS_URL", "redis://localhost:6379/0")
@@ -111,11 +107,7 @@ func Load() (*Config, error) {
 	v.SetDefault("JWT_ACCESS_EXPIRATION", "15m")
 	v.SetDefault("JWT_REFRESH_EXPIRATION", "168h")
 	v.SetDefault("JWT_RESET_EXPIRATION", "30m")
-	v.SetDefault("MINIO_ENDPOINT", "localhost:9000")
-	v.SetDefault("MINIO_ACCESS_KEY", "minio")
-	v.SetDefault("MINIO_SECRET_KEY", "minio123")
-	v.SetDefault("MINIO_BUCKET", "finances")
-	v.SetDefault("MINIO_USE_SSL", false)
+
 	v.SetDefault("ASYNC_REDIS_URL", "redis://localhost:6379/1")
 	v.SetDefault("SMTP_HOST", "")
 	v.SetDefault("SMTP_PORT", "587")
@@ -129,6 +121,7 @@ func Load() (*Config, error) {
 	v.SetDefault("LOG_FORMAT", "auto")
 	v.SetDefault("CORS_ALLOWED_ORIGINS", "*")
 	v.SetDefault("FRONTEND_URL", "http://localhost:5173")
+	v.SetDefault("ENCRYPTION_KEY", "")
 
 	if _, err := os.Stat(".env"); err == nil {
 		if err := v.ReadInConfig(); err != nil {
@@ -152,20 +145,22 @@ func Load() (*Config, error) {
 	}
 
 	cfg := &Config{
+		EncryptionKey: v.GetString("ENCRYPTION_KEY"),
 		Server: ServerConfig{
 			Port: v.GetString("SERVER_PORT"),
 			Host: v.GetString("SERVER_HOST"),
 		},
 		Database: DatabaseConfig{
-			URL:      v.GetString("DATABASE_URL"),
-			Host:     v.GetString("DATABASE_HOST"),
-			Port:     v.GetString("DATABASE_PORT"),
-			User:     v.GetString("DATABASE_USER"),
-			Password: v.GetString("DATABASE_PASSWORD"),
-			Name:     v.GetString("DATABASE_NAME"),
-			SSLMode:  v.GetString("DATABASE_SSLMODE"),
-			MaxConns: v.GetInt("DATABASE_MAX_CONNS"),
-			MinConns: v.GetInt("DATABASE_MIN_CONNS"),
+			AutoMigrate: v.GetBool("DATABASE_AUTO_MIGRATE"),
+			URL:         v.GetString("DATABASE_URL"),
+			Host:        v.GetString("DATABASE_HOST"),
+			Port:        v.GetString("DATABASE_PORT"),
+			User:        v.GetString("DATABASE_USER"),
+			Password:    v.GetString("DATABASE_PASSWORD"),
+			Name:        v.GetString("DATABASE_NAME"),
+			SSLMode:     v.GetString("DATABASE_SSLMODE"),
+			MaxConns:    v.GetInt("DATABASE_MAX_CONNS"),
+			MinConns:    v.GetInt("DATABASE_MIN_CONNS"),
 		},
 		Redis: RedisConfig{
 			URL:      v.GetString("REDIS_URL"),
@@ -179,13 +174,6 @@ func Load() (*Config, error) {
 			AccessExpiration:  accessExp,
 			RefreshExpiration: refreshExp,
 			ResetExpiration:   resetExp,
-		},
-		MinIO: MinIOConfig{
-			Endpoint:  v.GetString("MINIO_ENDPOINT"),
-			AccessKey: v.GetString("MINIO_ACCESS_KEY"),
-			SecretKey: v.GetString("MINIO_SECRET_KEY"),
-			Bucket:    v.GetString("MINIO_BUCKET"),
-			UseSSL:    v.GetBool("MINIO_USE_SSL"),
 		},
 		Asynq: AsynqConfig{
 			RedisURL: v.GetString("ASYNC_REDIS_URL"),
@@ -206,6 +194,24 @@ func Load() (*Config, error) {
 			CORSAllowedOrigins: v.GetString("CORS_ALLOWED_ORIGINS"),
 			FrontendURL:        v.GetString("FRONTEND_URL"),
 		},
+	}
+
+	// Production must never silently start with development credentials or an
+	// unrestricted browser origin. Fail fast so a misconfigured deployment is
+	// visible before it can accept user data.
+	if cfg.App.Env == "production" {
+		if os.Getenv("FINAI_CONFIG_ROLE") != "mcp" && (strings.TrimSpace(os.Getenv("DATABASE_URL")) == "" || cfg.Database.URL == "") {
+			return nil, fmt.Errorf("DATABASE_URL is required in production")
+		}
+		if cfg.JWT.Secret == "" || cfg.JWT.Secret == "change-this-to-a-secure-random-string-at-least-32-chars" || len(cfg.JWT.Secret) < 32 {
+			return nil, fmt.Errorf("JWT_SECRET must be a unique value of at least 32 characters in production")
+		}
+		if os.Getenv("FINAI_CONFIG_ROLE") != "mcp" && cfg.EncryptionKey == "" {
+			return nil, fmt.Errorf("ENCRYPTION_KEY is required in production")
+		}
+		if cfg.App.CORSAllowedOrigins == "" || cfg.App.CORSAllowedOrigins == "*" {
+			return nil, fmt.Errorf("CORS_ALLOWED_ORIGINS must list the production frontend origin in production")
+		}
 	}
 
 	return cfg, nil

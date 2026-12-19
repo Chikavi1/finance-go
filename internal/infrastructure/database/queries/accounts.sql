@@ -1,6 +1,6 @@
 -- name: CreateAccount :one
-INSERT INTO accounts (user_id, name, type, currency, balance, color, icon)
-VALUES ($1, $2, $3, $4, $5, $6, $7)
+INSERT INTO accounts (user_id, name, type, currency, color, icon)
+VALUES ($1, $2, $3, $4, $5, $6)
 RETURNING *;
 
 -- name: GetAccountByID :one

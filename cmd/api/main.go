@@ -17,6 +17,7 @@ import (
 	"github.com/agnathor/finances-go/internal/infrastructure/database"
 	emailInfra "github.com/agnathor/finances-go/internal/infrastructure/email"
 	api "github.com/agnathor/finances-go/internal/interfaces/api"
+	"github.com/agnathor/finances-go/internal/security/encryption"
 	"github.com/agnathor/finances-go/pkg/logger"
 )
 
@@ -38,10 +39,21 @@ func main() {
 	}
 	defer db.Close()
 
-	if err := database.RunMigrations(db, "migrations"); err != nil {
-		log.Fatal("failed to run migrations", zap.Error(err))
+	if cfg.Database.AutoMigrate {
+		if err := database.RunMigrations(db, "migrations"); err != nil {
+			log.Fatal("failed to run migrations", zap.Error(err))
+		}
+		database.EnsureReminderSchema(context.Background(), db, log)
 	}
-	database.EnsureReminderSchema(context.Background(), db, log)
+	crypt, err := encryption.NewFromString(cfg.EncryptionKey)
+	if err != nil {
+		log.Fatal("failed to initialize financial data encryption", zap.Error(err))
+	}
+	if cfg.Database.AutoMigrate {
+		if err := database.BackfillEncryptedFinancialData(context.Background(), db, crypt); err != nil {
+			log.Fatal("failed to encrypt existing financial data", zap.Error(err))
+		}
+	}
 
 	rdb, err := cache.NewRedisClient(cfg.Redis)
 	if err != nil {

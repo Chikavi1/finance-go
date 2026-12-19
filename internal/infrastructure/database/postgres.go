@@ -38,9 +38,9 @@ func NewPostgresPool(cfg config.DatabaseConfig) (*pgxpool.Pool, error) {
 	}
 
 	logger.Get().Info("database connected",
-		zap.String("host", cfg.Host),
-		zap.String("port", cfg.Port),
-		zap.String("database", cfg.Name),
+		zap.String("host", poolCfg.ConnConfig.Host),
+		zap.Uint16("port", poolCfg.ConnConfig.Port),
+		zap.String("database", poolCfg.ConnConfig.Database),
 		zap.Int32("max_conns", poolCfg.MaxConns),
 	)
 

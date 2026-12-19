@@ -70,7 +70,6 @@ func mapAccount(a db.Account) *domain.Account {
 		Name:      a.Name,
 		Type:      domain.AccountType(a.Type),
 		Currency:  a.Currency,
-		Balance:   a.Balance,
 		Color:     a.Color,
 		Icon:      a.Icon,
 		Archived:  a.Archived,

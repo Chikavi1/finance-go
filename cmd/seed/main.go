@@ -125,7 +125,6 @@ func seedAccounts(ctx context.Context, q *db.Queries, userIDStr string) map[stri
 			Name:     a.name,
 			Type:     a.accType,
 			Currency: a.currency,
-			Balance:  a.balance,
 			Color:    a.color,
 			Icon:     a.icon,
 		})

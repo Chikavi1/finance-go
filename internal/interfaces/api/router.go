@@ -9,7 +9,6 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/agnathor/finances-go/internal/application/account"
-	"github.com/agnathor/finances-go/internal/application/attachment"
 	"github.com/agnathor/finances-go/internal/application/auth"
 	"github.com/agnathor/finances-go/internal/application/budget"
 	"github.com/agnathor/finances-go/internal/application/category"
@@ -25,12 +24,11 @@ import (
 	"github.com/agnathor/finances-go/internal/application/transaction"
 	"github.com/agnathor/finances-go/internal/application/user"
 	"github.com/agnathor/finances-go/internal/config"
-	"github.com/agnathor/finances-go/internal/domain"
 	"github.com/agnathor/finances-go/internal/infrastructure/database"
 	email "github.com/agnathor/finances-go/internal/infrastructure/email"
-	"github.com/agnathor/finances-go/internal/infrastructure/storage"
 	"github.com/agnathor/finances-go/internal/interfaces/api/handler"
 	"github.com/agnathor/finances-go/internal/interfaces/api/middleware"
+	"github.com/agnathor/finances-go/internal/security/encryption"
 	"github.com/agnathor/finances-go/pkg/jwt"
 )
 
@@ -64,14 +62,17 @@ func NewRouter(deps Dependencies) *fiber.App {
 	}))
 
 	jwtManager := jwt.NewManager(cfg.JWT)
+	crypt, err := encryption.NewFromString(cfg.EncryptionKey)
+	if err != nil {
+		panic("invalid ENCRYPTION_KEY: " + err.Error())
+	}
 
 	userRepo := database.NewUserRepository(deps.DB)
 	refreshTokenRepo := database.NewRefreshTokenRepository(deps.DB)
-	accountRepo := database.NewAccountRepository(deps.DB)
+	accountRepo := database.NewAccountRepository(deps.DB, crypt)
 	categoryRepo := database.NewCategoryRepository(deps.DB)
 	tagRepo := database.NewTagRepository(deps.DB)
-	transactionRepo := database.NewTransactionRepository(deps.DB)
-	attachmentRepo := database.NewAttachmentRepository(deps.DB)
+	transactionRepo := database.NewTransactionRepository(deps.DB, crypt)
 	budgetRepo := database.NewBudgetRepository(deps.DB)
 	goalRepo := database.NewGoalRepository(deps.DB)
 	goalContributionRepo := database.NewGoalContributionRepository(deps.DB)
@@ -81,12 +82,6 @@ func NewRouter(deps Dependencies) *fiber.App {
 	scheduledMovementRepo := database.NewScheduledMovementRepository(deps.DB)
 	settingRepo := database.NewSettingRepository(deps.DB)
 
-	minioClient, err := storage.NewMinioClient(cfg.MinIO)
-	var storageService domain.StorageService
-	if err == nil {
-		storageService = storage.NewStorageService(minioClient, cfg.MinIO.Bucket)
-	}
-
 	emailSender := email.NewSMTPSender(cfg.Email)
 
 	authService := auth.NewService(userRepo, refreshTokenRepo, jwtManager, cfg.JWT, emailSender, cfg.App.Name)
@@ -95,7 +90,6 @@ func NewRouter(deps Dependencies) *fiber.App {
 	categoryService := category.NewService(categoryRepo)
 	tagService := tag.NewService(tagRepo)
 	transactionService := transaction.NewService(transactionRepo)
-	attachmentService := attachment.NewService(attachmentRepo, storageService)
 	budgetService := budget.NewService(budgetRepo)
 	goalService := goal.NewService(goalRepo)
 	goalContributionService := goalcontribution.NewService(goalContributionRepo, goalRepo)
@@ -113,7 +107,6 @@ func NewRouter(deps Dependencies) *fiber.App {
 	categoryHandler := handler.NewCategoryHandler(categoryService)
 	tagHandler := handler.NewTagHandler(tagService)
 	transactionHandler := handler.NewTransactionHandler(transactionService)
-	attachmentHandler := handler.NewAttachmentHandler(attachmentService)
 	budgetHandler := handler.NewBudgetHandler(budgetService)
 	goalHandler := handler.NewGoalHandler(goalService, goalContributionService)
 	debtHandler := handler.NewDebtHandler(debtServiceInstance, debtPaymentService)
@@ -172,12 +165,6 @@ func NewRouter(deps Dependencies) *fiber.App {
 	transactionsGroup.Put("/:id", transactionHandler.Update)
 	transactionsGroup.Delete("/:id", transactionHandler.Delete)
 
-	attachmentsGroup := api.Group("/attachments", middleware.AuthRequired(jwtManager))
-	attachmentsGroup.Post("/upload", attachmentHandler.Upload)
-	attachmentsGroup.Get("/:id", attachmentHandler.GetByID)
-	attachmentsGroup.Get("/transaction/:transactionId", attachmentHandler.GetByTransactionID)
-	attachmentsGroup.Delete("/:id", attachmentHandler.Delete)
-
 	budgetsGroup := api.Group("/budgets", middleware.AuthRequired(jwtManager))
 	budgetsGroup.Post("/", budgetHandler.Create)
 	budgetsGroup.Get("/", budgetHandler.GetAll)
@@ -194,7 +181,6 @@ func NewRouter(deps Dependencies) *fiber.App {
 	goalsGroup.Post("/:id/contributions", goalHandler.CreateContribution)
 	goalsGroup.Get("/:id/contributions", goalHandler.GetContributions)
 	goalsGroup.Delete("/:id/contributions/:contributionId", goalHandler.DeleteContribution)
-
 
 	debtsGroup := api.Group("/debts", middleware.AuthRequired(jwtManager))
 	debtsGroup.Post("/", debtHandler.Create)
