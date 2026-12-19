@@ -17,6 +17,7 @@ dist/
 # Env
 .env
 .env.local
+.env.production
 *.env
 
 # IDE
