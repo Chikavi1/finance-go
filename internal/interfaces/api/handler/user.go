@@ -22,7 +22,7 @@ func NewUserHandler(userService user.Service) *UserHandler {
 func (h *UserHandler) GetProfile(c *fiber.Ctx) error {
 	userID := middleware.GetUserID(c)
 
-	user, err := h.userService.GetProfile(c.Context(), userID)
+	user, err := h.userService.GetProfile(c.UserContext(), userID)
 	if err != nil {
 		if err == domain.ErrNotFound {
 			return response.Error(c, fiber.StatusNotFound, "user not found")
@@ -44,7 +44,7 @@ func (h *UserHandler) UpdateProfile(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusBadRequest, err.Error())
 	}
 
-	user, err := h.userService.UpdateProfile(c.Context(), userID, req.Name, req.AvatarURL)
+	user, err := h.userService.UpdateProfile(c.UserContext(), userID, req.Name, req.AvatarURL)
 	if err != nil {
 		return response.Error(c, fiber.StatusInternalServerError, "failed to update profile")
 	}
@@ -63,7 +63,7 @@ func (h *UserHandler) ChangePassword(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusBadRequest, err.Error())
 	}
 
-	if err := h.userService.ChangePassword(c.Context(), userID, req.CurrentPassword, req.NewPassword); err != nil {
+	if err := h.userService.ChangePassword(c.UserContext(), userID, req.CurrentPassword, req.NewPassword); err != nil {
 		if err == domain.ErrInvalidCredentials {
 			return response.Error(c, fiber.StatusUnauthorized, "current password is incorrect")
 		}

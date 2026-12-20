@@ -8,6 +8,6 @@ services:
       - "8080"
 
     env_file:
-      - .env.production
+      - .env.prod
 
     restart: unless-stopped

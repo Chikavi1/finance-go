@@ -31,7 +31,7 @@ func NewService(reminderRepo domain.ReminderRepository, emailSender domain.Email
 }
 
 func (s *service) SendDue(ctx context.Context, today time.Time) (int, error) {
-	log := logger.Get()
+	log := logger.ForContext(ctx)
 	log.Info("checking due reminder notifications",
 		zap.String("timestamp", today.Format(time.RFC3339)),
 		zap.String("date", today.Format("2006-01-02")),
@@ -40,7 +40,6 @@ func (s *service) SendDue(ctx context.Context, today time.Time) (int, error) {
 
 	reminders, err := s.reminderRepo.GetDueForNotification(ctx, today)
 	if err != nil {
-		log.Warn("failed to fetch due reminder notifications", zap.Error(err))
 		return 0, err
 	}
 
@@ -57,10 +56,7 @@ func (s *service) SendDue(ctx context.Context, today time.Time) (int, error) {
 		if recipient == "" {
 			log.Warn("skipping reminder notification: recipient email is missing",
 				zap.String("reminder_id", reminder.ID),
-				zap.String("user_id", reminder.UserID),
-				zap.String("title", reminder.Title),
-				zap.String("due_date", reminder.DueDate.Format("2006-01-02")),
-				zap.String("reminder_time", reminder.ReminderTime),
+				zap.String("user.id", reminder.UserID),
 			)
 			continue
 		}
@@ -73,47 +69,30 @@ func (s *service) SendDue(ctx context.Context, today time.Time) (int, error) {
 
 		log.Info("sending reminder notification email",
 			zap.String("reminder_id", reminder.ID),
-			zap.String("user_id", reminder.UserID),
-			zap.String("to", recipient),
+			zap.String("user.id", reminder.UserID),
 			zap.String("recipient_source", recipientSource),
-			zap.String("subject", message.Subject),
-			zap.String("title", reminder.Title),
-			zap.String("due_date", reminder.DueDate.Format("2006-01-02")),
-			zap.String("reminder_time", reminder.ReminderTime),
-			zap.String("recurrence_type", string(reminder.RecurrenceType)),
 		)
 
 		if err := s.emailSender.Send(ctx, message); err != nil {
-			log.Warn("failed to send reminder notification email",
-				zap.String("reminder_id", reminder.ID),
-				zap.String("user_id", reminder.UserID),
-				zap.String("to", recipient),
-				zap.String("subject", message.Subject),
-				zap.Error(err),
-			)
 			return sent, err
 		}
 
 		log.Info("reminder notification email accepted by sender",
 			zap.String("reminder_id", reminder.ID),
-			zap.String("user_id", reminder.UserID),
-			zap.String("to", recipient),
-			zap.String("subject", message.Subject),
+			zap.String("user.id", reminder.UserID),
 		)
 
 		if err := s.reminderRepo.MarkNotificationSent(ctx, reminder.ID, today); err != nil {
 			log.Warn("failed to mark reminder notification as sent",
 				zap.String("reminder_id", reminder.ID),
-				zap.String("user_id", reminder.UserID),
-				zap.String("to", recipient),
-				zap.Error(err),
+				zap.String("user.id", reminder.UserID),
+				zap.String("error.type", "database_error"),
 			)
 			continue
 		}
 		log.Info("reminder notification marked as sent",
 			zap.String("reminder_id", reminder.ID),
-			zap.String("user_id", reminder.UserID),
-			zap.String("to", recipient),
+			zap.String("user.id", reminder.UserID),
 			zap.String("sent_at", today.Format(time.RFC3339)),
 		)
 		sent++

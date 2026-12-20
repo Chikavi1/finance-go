@@ -17,7 +17,6 @@ services:
       - DATABASE_PASSWORD=root
       - DATABASE_NAME=root
       - DATABASE_SSLMODE=disable
-      - DATABASE_URL=postgres://root:root@db:5432/root?sslmode=disable
       - REDIS_HOST=redis
       - REDIS_PORT=6379
       - REDIS_URL=redis://redis:6379/0

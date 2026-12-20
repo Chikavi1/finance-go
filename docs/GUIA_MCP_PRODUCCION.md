@@ -20,7 +20,9 @@ El dominio debe apuntar al servicio `mcp` usando el puerto interno:
 8090
 ```
 
-No publiques `8090` directamente en el host. El Compose usa `expose: 8090` para que Coolify lo enrute mediante su proxy.
+No publiques `8090` directamente en el host. El Compose de producción de este
+repositorio solo incluye la API; si se necesita MCP remoto, configúralo como
+servicio separado detrás de un proxy.
 
 ## 2. Variables necesarias en Coolify
 
@@ -28,7 +30,12 @@ Configura estas variables en el recurso de producción:
 
 ```env
 APP_ENV=production
-DATABASE_URL=postgres://usuario:password@host:5432/base?sslmode=require
+DATABASE_HOST=host
+DATABASE_PORT=5432
+DATABASE_USER=usuario
+DATABASE_PASSWORD=tu-password
+DATABASE_NAME=base
+DATABASE_SSLMODE=verify-full
 JWT_SECRET=tu-clave-aleatoria-segura
 ENCRYPTION_KEY=tu-clave-base64-de-32-bytes
 CORS_ALLOWED_ORIGINS=https://tu-frontend.com
@@ -208,4 +215,3 @@ Después vuelve a desplegar la rama `master`.
 - [ ] OpenCode puede listar cuentas.
 - [ ] OpenCode puede crear un movimiento de prueba.
 - [ ] El movimiento aparece únicamente en la cuenta del usuario autenticado.
-

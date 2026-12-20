@@ -1,5 +1,5 @@
 # Binaries
-api
+/api
 *.exe
 *.exe~
 *.dll
@@ -17,6 +17,7 @@ dist/
 # Env
 .env
 .env.local
+.env.prod
 .env.production
 *.env
 

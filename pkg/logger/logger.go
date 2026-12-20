@@ -1,10 +1,14 @@
 package logger
 
 import (
+	"context"
 	"os"
 
+	"go.opentelemetry.io/otel/trace"
 	"go.uber.org/zap"
 	"go.uber.org/zap/zapcore"
+
+	"github.com/agnathor/finances-go/pkg/requestcontext"
 )
 
 var log *zap.Logger
@@ -69,6 +73,28 @@ func Get() *zap.Logger {
 		Init("info")
 	}
 	return log
+}
+
+func SetResource(service, version, environment string) {
+	log = Get().With(
+		zap.String("service.name", service),
+		zap.String("service.version", version),
+		zap.String("deployment.environment", environment),
+	)
+}
+
+func ForContext(ctx context.Context) *zap.Logger {
+	fields := make([]zap.Field, 0, 4)
+	if span := trace.SpanContextFromContext(ctx); span.IsValid() {
+		fields = append(fields, zap.String("trace_id", span.TraceID().String()), zap.String("span_id", span.SpanID().String()))
+	}
+	if id := requestcontext.RequestID(ctx); id != "" {
+		fields = append(fields, zap.String("request_id", id))
+	}
+	if id := requestcontext.UserID(ctx); id != "" {
+		fields = append(fields, zap.String("user.id", id))
+	}
+	return Get().With(fields...)
 }
 
 func Sync() {

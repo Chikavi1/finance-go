@@ -57,21 +57,21 @@ seed:
 seed-docker:
 	docker compose up -d db
 	until [ "$$(docker inspect -f '{{.State.Health.Status}}' $$(docker compose ps -q db))" = "healthy" ]; do true; done
-	docker run --rm --network finances-go_default -v "$$PWD:/app" -w /app -e DATABASE_URL="postgres://root:root@db:5432/root?sslmode=disable" -e DATABASE_HOST=db -e DATABASE_PORT=5432 -e DATABASE_USER=root -e DATABASE_PASSWORD=root -e DATABASE_NAME=root golang:1.26-alpine go run ./cmd/seed
+	docker run --rm --network finances-go_default -v "$$PWD:/app" -w /app -e DATABASE_HOST=db -e DATABASE_PORT=5432 -e DATABASE_USER=root -e DATABASE_PASSWORD=root -e DATABASE_NAME=root -e DATABASE_SSLMODE=disable golang:1.26-alpine go run ./cmd/seed
 
 migrate-seed: migrate seed-docker
 
 db-bootstrap:
 	docker compose up -d db
 	docker run --rm --network finances-go_default -v "$$PWD/migrations:/migrations" migrate/migrate -path=/migrations -database "postgres://root:root@db:5432/root?sslmode=disable" up
-	docker run --rm --network finances-go_default -v "$$PWD:/app" -w /app -e DATABASE_URL="postgres://root:root@db:5432/root?sslmode=disable" -e DATABASE_HOST=db -e DATABASE_PORT=5432 -e DATABASE_USER=root -e DATABASE_PASSWORD=root -e DATABASE_NAME=root golang:1.26-alpine go run ./cmd/seed
+	docker run --rm --network finances-go_default -v "$$PWD:/app" -w /app -e DATABASE_HOST=db -e DATABASE_PORT=5432 -e DATABASE_USER=root -e DATABASE_PASSWORD=root -e DATABASE_NAME=root -e DATABASE_SSLMODE=disable golang:1.26-alpine go run ./cmd/seed
 
 db-reset-seed:
 	docker compose down -v
 	docker compose up -d db
 	until [ "$$(docker inspect -f '{{.State.Health.Status}}' $$(docker compose ps -q db))" = "healthy" ]; do true; done
 	docker run --rm --network finances-go_default -v "$$PWD/migrations:/migrations" migrate/migrate -path=/migrations -database "postgres://root:root@db:5432/root?sslmode=disable" up
-	docker run --rm --network finances-go_default -v "$$PWD:/app" -w /app -e DATABASE_URL="postgres://root:root@db:5432/root?sslmode=disable" -e DATABASE_HOST=db -e DATABASE_PORT=5432 -e DATABASE_USER=root -e DATABASE_PASSWORD=root -e DATABASE_NAME=root golang:1.26-alpine go run ./cmd/seed
+	docker run --rm --network finances-go_default -v "$$PWD:/app" -w /app -e DATABASE_HOST=db -e DATABASE_PORT=5432 -e DATABASE_USER=root -e DATABASE_PASSWORD=root -e DATABASE_NAME=root -e DATABASE_SSLMODE=disable golang:1.26-alpine go run ./cmd/seed
 
 migrate-down:
 	migrate -path migrations -database "$(DATABASE_URL)" down

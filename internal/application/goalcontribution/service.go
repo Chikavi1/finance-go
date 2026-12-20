@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/agnathor/finances-go/internal/domain"
+	"github.com/agnathor/finances-go/internal/observability"
 )
 
 type Service interface {
@@ -27,6 +28,8 @@ func NewService(goalContributionRepo domain.GoalContributionRepository, goalRepo
 }
 
 func (s *service) Create(ctx context.Context, goalID string, amount float64, contributionDate time.Time, notes *string) (*domain.GoalContribution, error) {
+	ctx, span := observability.StartOperation(ctx, "goal_contribution.create")
+	defer span.End()
 	contribution := &domain.GoalContribution{
 		GoalID:           goalID,
 		Amount:           amount,
@@ -35,6 +38,7 @@ func (s *service) Create(ctx context.Context, goalID string, amount float64, con
 	}
 
 	if err := s.goalContributionRepo.Create(ctx, contribution); err != nil {
+		observability.RecordFailure(span, "goal_contribution_create_failed")
 		return nil, fmt.Errorf("failed to create goal contribution: %w", err)
 	}
 

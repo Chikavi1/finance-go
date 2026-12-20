@@ -30,7 +30,7 @@ func (h *TagHandler) Create(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusBadRequest, err.Error())
 	}
 
-	tag, err := h.tagService.Create(c.Context(), userID, req.Name)
+	tag, err := h.tagService.Create(c.UserContext(), userID, req.Name)
 	if err != nil {
 		return response.Error(c, fiber.StatusInternalServerError, "failed to create tag")
 	}
@@ -42,7 +42,7 @@ func (h *TagHandler) GetByID(c *fiber.Ctx) error {
 	userID := middleware.GetUserID(c)
 	tagID := c.Params("id")
 
-	tag, err := h.tagService.GetByID(c.Context(), userID, tagID)
+	tag, err := h.tagService.GetByID(c.UserContext(), userID, tagID)
 	if err != nil {
 		if err == domain.ErrNotFound {
 			return response.Error(c, fiber.StatusNotFound, "tag not found")
@@ -56,7 +56,7 @@ func (h *TagHandler) GetByID(c *fiber.Ctx) error {
 func (h *TagHandler) GetAll(c *fiber.Ctx) error {
 	userID := middleware.GetUserID(c)
 
-	tags, err := h.tagService.GetAll(c.Context(), userID)
+	tags, err := h.tagService.GetAll(c.UserContext(), userID)
 	if err != nil {
 		return response.Error(c, fiber.StatusInternalServerError, "failed to get tags")
 	}
@@ -81,7 +81,7 @@ func (h *TagHandler) Update(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusBadRequest, err.Error())
 	}
 
-	tag, err := h.tagService.Update(c.Context(), userID, tagID, req.Name)
+	tag, err := h.tagService.Update(c.UserContext(), userID, tagID, req.Name)
 	if err != nil {
 		if err == domain.ErrNotFound {
 			return response.Error(c, fiber.StatusNotFound, "tag not found")
@@ -96,7 +96,7 @@ func (h *TagHandler) Delete(c *fiber.Ctx) error {
 	userID := middleware.GetUserID(c)
 	tagID := c.Params("id")
 
-	if err := h.tagService.Delete(c.Context(), userID, tagID); err != nil {
+	if err := h.tagService.Delete(c.UserContext(), userID, tagID); err != nil {
 		if err == domain.ErrNotFound {
 			return response.Error(c, fiber.StatusNotFound, "tag not found")
 		}

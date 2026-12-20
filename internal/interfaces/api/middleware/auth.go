@@ -4,7 +4,9 @@ import (
 	"strings"
 
 	"github.com/gofiber/fiber/v2"
+	"github.com/google/uuid"
 
+	"github.com/agnathor/finances-go/internal/observability"
 	"github.com/agnathor/finances-go/pkg/jwt"
 	"github.com/agnathor/finances-go/pkg/response"
 )
@@ -27,6 +29,9 @@ func AuthRequired(jwtManager *jwt.Manager) fiber.Handler {
 		}
 
 		c.Locals("user_id", claims.UserID)
+		if _, err := uuid.Parse(claims.UserID); err == nil {
+			c.SetUserContext(observability.WithUser(c.UserContext(), claims.UserID))
+		}
 		return c.Next()
 	}
 }

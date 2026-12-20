@@ -2,7 +2,9 @@ package config
 
 import (
 	"fmt"
+	"net"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -10,14 +12,14 @@ import (
 )
 
 type Config struct {
-	Server   ServerConfig
-	Database DatabaseConfig
-	Redis    RedisConfig
-	JWT      JWTConfig
-
+	Server        ServerConfig
+	Database      DatabaseConfig
+	Redis         RedisConfig
+	JWT           JWTConfig
 	Asynq         AsynqConfig
 	Email         EmailConfig
 	App           AppConfig
+	Telemetry     TelemetryConfig
 	EncryptionKey string
 }
 
@@ -28,7 +30,6 @@ type ServerConfig struct {
 
 type DatabaseConfig struct {
 	AutoMigrate bool
-	URL         string
 	Host        string
 	Port        string
 	User        string
@@ -68,12 +69,32 @@ type EmailConfig struct {
 }
 
 type AppConfig struct {
-	Name             string
-	Env              string
-	LogLevel         string
-	LogFormat        string
+	Name               string
+	Env                string
+	LogLevel           string
+	LogFormat          string
 	CORSAllowedOrigins string
 	FrontendURL        string
+}
+
+type TelemetryConfig struct {
+	ServiceName        string
+	ServiceNamespace   string
+	ServiceVersion     string
+	ResourceAttributes string
+	Environment        string
+	Endpoint           string
+	Protocol           string
+	Insecure           bool
+	TracingEnabled     bool
+	MetricsEnabled     bool
+	Sampler            string
+	SamplingRatio      float64
+	ExportTimeout      time.Duration
+	MetricInterval     time.Duration
+	BatchDelay         time.Duration
+	BatchQueueSize     int
+	BatchSize          int
 }
 
 func Load() (*Config, error) {
@@ -88,7 +109,6 @@ func Load() (*Config, error) {
 
 	v.SetDefault("SERVER_PORT", "8080")
 	v.SetDefault("SERVER_HOST", "0.0.0.0")
-	v.SetDefault("DATABASE_URL", "postgres://finances:finances@localhost:5432/finances?sslmode=disable")
 	v.SetDefault("DATABASE_HOST", "localhost")
 	v.SetDefault("DATABASE_PORT", "5432")
 	v.SetDefault("DATABASE_USER", "finances")
@@ -121,11 +141,48 @@ func Load() (*Config, error) {
 	v.SetDefault("LOG_FORMAT", "auto")
 	v.SetDefault("CORS_ALLOWED_ORIGINS", "*")
 	v.SetDefault("FRONTEND_URL", "http://localhost:5173")
+	v.SetDefault("OTEL_SERVICE_NAME", "finances-api")
+	v.SetDefault("OTEL_SERVICE_NAMESPACE", "finances")
+	v.SetDefault("OTEL_SERVICE_VERSION", "unknown")
+	v.SetDefault("OTEL_RESOURCE_ATTRIBUTES", "")
+	v.SetDefault("OTEL_EXPORTER_OTLP_ENDPOINT", "localhost:4317")
+	v.SetDefault("OTEL_EXPORTER_OTLP_PROTOCOL", "grpc")
+	v.SetDefault("OTEL_EXPORTER_OTLP_INSECURE", false)
+	v.SetDefault("OTEL_TRACES_ENABLED", false)
+	v.SetDefault("OTEL_METRICS_ENABLED", false)
+	v.SetDefault("OTEL_TRACES_SAMPLER", "parentbased_traceidratio")
+	v.SetDefault("OTEL_TRACES_SAMPLER_ARG", "0.1")
+	v.SetDefault("OTEL_EXPORTER_OTLP_TIMEOUT", "10000")
+	v.SetDefault("OTEL_METRICS_EXPORT_INTERVAL", "60000")
+	v.SetDefault("OTEL_BSP_SCHEDULE_DELAY", "5000")
+	v.SetDefault("OTEL_BSP_MAX_QUEUE_SIZE", "2048")
+	v.SetDefault("OTEL_BSP_MAX_EXPORT_BATCH_SIZE", "512")
 	v.SetDefault("ENCRYPTION_KEY", "")
 
 	if _, err := os.Stat(".env"); err == nil {
 		if err := v.ReadInConfig(); err != nil {
 			return nil, fmt.Errorf("error reading config file: %w", err)
+		}
+	}
+
+	if v.GetString("APP_ENV") == "production" {
+		if _, set := os.LookupEnv("DATABASE_AUTO_MIGRATE"); !set && !v.InConfig("DATABASE_AUTO_MIGRATE") {
+			v.SetDefault("DATABASE_AUTO_MIGRATE", false)
+		}
+	}
+
+	if v.GetString("APP_ENV") == "production" && os.Getenv("FINAI_CONFIG_ROLE") != "mcp" {
+		for _, key := range []string{
+			"DATABASE_HOST", "DATABASE_PORT", "DATABASE_USER",
+			"DATABASE_PASSWORD", "DATABASE_NAME", "DATABASE_SSLMODE",
+		} {
+			value, set := os.LookupEnv(key)
+			if !set && v.InConfig(key) {
+				value, set = v.GetString(key), true
+			}
+			if !set || value == "" {
+				return nil, fmt.Errorf("%s must be set in production", key)
+			}
 		}
 	}
 
@@ -144,6 +201,11 @@ func Load() (*Config, error) {
 		return nil, fmt.Errorf("invalid JWT_RESET_EXPIRATION: %w", err)
 	}
 
+	telemetry, err := loadTelemetry(v)
+	if err != nil {
+		return nil, err
+	}
+
 	cfg := &Config{
 		EncryptionKey: v.GetString("ENCRYPTION_KEY"),
 		Server: ServerConfig{
@@ -152,7 +214,6 @@ func Load() (*Config, error) {
 		},
 		Database: DatabaseConfig{
 			AutoMigrate: v.GetBool("DATABASE_AUTO_MIGRATE"),
-			URL:         v.GetString("DATABASE_URL"),
 			Host:        v.GetString("DATABASE_HOST"),
 			Port:        v.GetString("DATABASE_PORT"),
 			User:        v.GetString("DATABASE_USER"),
@@ -194,19 +255,17 @@ func Load() (*Config, error) {
 			CORSAllowedOrigins: v.GetString("CORS_ALLOWED_ORIGINS"),
 			FrontendURL:        v.GetString("FRONTEND_URL"),
 		},
+		Telemetry: telemetry,
 	}
 
 	// Production must never silently start with development credentials or an
 	// unrestricted browser origin. Fail fast so a misconfigured deployment is
 	// visible before it can accept user data.
 	if cfg.App.Env == "production" {
-		if os.Getenv("FINAI_CONFIG_ROLE") != "mcp" && (strings.TrimSpace(os.Getenv("DATABASE_URL")) == "" || cfg.Database.URL == "") {
-			return nil, fmt.Errorf("DATABASE_URL is required in production")
-		}
 		if cfg.JWT.Secret == "" || cfg.JWT.Secret == "change-this-to-a-secure-random-string-at-least-32-chars" || len(cfg.JWT.Secret) < 32 {
 			return nil, fmt.Errorf("JWT_SECRET must be a unique value of at least 32 characters in production")
 		}
-		if os.Getenv("FINAI_CONFIG_ROLE") != "mcp" && cfg.EncryptionKey == "" {
+		if os.Getenv("FINAI_CONFIG_ROLE") != "mcp" && strings.TrimSpace(cfg.EncryptionKey) == "" {
 			return nil, fmt.Errorf("ENCRYPTION_KEY is required in production")
 		}
 		if cfg.App.CORSAllowedOrigins == "" || cfg.App.CORSAllowedOrigins == "*" {
@@ -214,5 +273,86 @@ func Load() (*Config, error) {
 		}
 	}
 
+	return cfg, nil
+}
+
+func loadTelemetry(v *viper.Viper) (TelemetryConfig, error) {
+	boolValue := func(key string) (bool, error) {
+		value, err := strconv.ParseBool(v.GetString(key))
+		if err != nil {
+			return false, fmt.Errorf("invalid %s: expected true or false", key)
+		}
+		return value, nil
+	}
+	positiveInt := func(key string) (int, error) {
+		value, err := strconv.Atoi(v.GetString(key))
+		if err != nil || value <= 0 {
+			return 0, fmt.Errorf("invalid %s: expected a positive integer", key)
+		}
+		return value, nil
+	}
+
+	cfg := TelemetryConfig{
+		ServiceName:        v.GetString("OTEL_SERVICE_NAME"),
+		ServiceNamespace:   v.GetString("OTEL_SERVICE_NAMESPACE"),
+		ServiceVersion:     v.GetString("OTEL_SERVICE_VERSION"),
+		ResourceAttributes: v.GetString("OTEL_RESOURCE_ATTRIBUTES"),
+		Environment:        v.GetString("APP_ENV"),
+		Endpoint:           v.GetString("OTEL_EXPORTER_OTLP_ENDPOINT"),
+		Protocol:           v.GetString("OTEL_EXPORTER_OTLP_PROTOCOL"),
+		Sampler:            v.GetString("OTEL_TRACES_SAMPLER"),
+	}
+	var err error
+	if cfg.Insecure, err = boolValue("OTEL_EXPORTER_OTLP_INSECURE"); err != nil {
+		return cfg, err
+	}
+	if cfg.TracingEnabled, err = boolValue("OTEL_TRACES_ENABLED"); err != nil {
+		return cfg, err
+	}
+	if cfg.MetricsEnabled, err = boolValue("OTEL_METRICS_ENABLED"); err != nil {
+		return cfg, err
+	}
+	if cfg.ServiceName == "" || cfg.Protocol != "grpc" {
+		return cfg, fmt.Errorf("OTEL_SERVICE_NAME must not be empty and OTEL_EXPORTER_OTLP_PROTOCOL must be grpc")
+	}
+	if _, _, err := net.SplitHostPort(cfg.Endpoint); err != nil {
+		return cfg, fmt.Errorf("OTEL_EXPORTER_OTLP_ENDPOINT must use host:port")
+	}
+	switch cfg.Sampler {
+	case "always_on", "always_off", "traceidratio", "parentbased_traceidratio", "parentbased_always_on", "parentbased_always_off":
+	default:
+		return cfg, fmt.Errorf("unsupported OTEL_TRACES_SAMPLER")
+	}
+	cfg.SamplingRatio, err = strconv.ParseFloat(v.GetString("OTEL_TRACES_SAMPLER_ARG"), 64)
+	if err != nil || cfg.SamplingRatio < 0 || cfg.SamplingRatio > 1 || cfg.SamplingRatio != cfg.SamplingRatio {
+		return cfg, fmt.Errorf("OTEL_TRACES_SAMPLER_ARG must be between 0 and 1")
+	}
+	timeout, err := positiveInt("OTEL_EXPORTER_OTLP_TIMEOUT")
+	if err != nil {
+		return cfg, err
+	}
+	interval, err := positiveInt("OTEL_METRICS_EXPORT_INTERVAL")
+	if err != nil {
+		return cfg, err
+	}
+	delay, err := positiveInt("OTEL_BSP_SCHEDULE_DELAY")
+	if err != nil {
+		return cfg, err
+	}
+	if cfg.BatchQueueSize, err = positiveInt("OTEL_BSP_MAX_QUEUE_SIZE"); err != nil {
+		return cfg, err
+	}
+	if cfg.BatchSize, err = positiveInt("OTEL_BSP_MAX_EXPORT_BATCH_SIZE"); err != nil {
+		return cfg, err
+	}
+	if cfg.BatchSize > cfg.BatchQueueSize {
+		return cfg, fmt.Errorf("OTEL_BSP_MAX_EXPORT_BATCH_SIZE exceeds OTEL_BSP_MAX_QUEUE_SIZE")
+	}
+	cfg.ExportTimeout = time.Duration(timeout) * time.Millisecond
+	cfg.MetricInterval = time.Duration(interval) * time.Millisecond
+	cfg.BatchDelay = time.Duration(delay) * time.Millisecond
+	if cfg.ExportTimeout <= 0 || cfg.MetricInterval <= 0 || cfg.BatchDelay <= 0 {
+		return cfg, fmt.Errorf("telemetry duration is out of range")
+	}
 	return cfg, nil
 }

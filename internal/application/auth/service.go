@@ -9,6 +9,7 @@ import (
 
 	"github.com/agnathor/finances-go/internal/config"
 	"github.com/agnathor/finances-go/internal/domain"
+	"github.com/agnathor/finances-go/internal/observability"
 	"github.com/agnathor/finances-go/pkg/jwt"
 	"github.com/agnathor/finances-go/pkg/password"
 )
@@ -71,7 +72,14 @@ func (s *service) Register(ctx context.Context, email, pass, name string) (*doma
 	return user, tokens, nil
 }
 
-func (s *service) Login(ctx context.Context, email, pass string) (*domain.User, *domain.TokenPair, error) {
+func (s *service) Login(ctx context.Context, email, pass string) (_ *domain.User, _ *domain.TokenPair, resultErr error) {
+	ctx, span := observability.StartOperation(ctx, "user.authenticate")
+	defer func() {
+		if resultErr != nil && resultErr != domain.ErrInvalidCredentials {
+			observability.RecordFailure(span, "authentication_failed")
+		}
+		span.End()
+	}()
 	user, err := s.userRepo.GetByEmail(ctx, email)
 	if err != nil {
 		return nil, nil, domain.ErrInvalidCredentials
@@ -80,6 +88,7 @@ func (s *service) Login(ctx context.Context, email, pass string) (*domain.User, 
 	if !password.Verify(pass, user.PasswordHash) {
 		return nil, nil, domain.ErrInvalidCredentials
 	}
+	ctx = observability.WithUser(ctx, user.ID)
 
 	tokens, err := s.generateTokens(ctx, user.ID)
 	if err != nil {

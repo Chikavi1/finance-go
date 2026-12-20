@@ -22,7 +22,7 @@ func NewSettingHandler(settingService setting.Service) *SettingHandler {
 func (h *SettingHandler) GetAll(c *fiber.Ctx) error {
 	userID := middleware.GetUserID(c)
 
-	settings, err := h.settingService.GetAll(c.Context(), userID)
+	settings, err := h.settingService.GetAll(c.UserContext(), userID)
 	if err != nil {
 		return response.Error(c, fiber.StatusInternalServerError, "failed to get settings")
 	}
@@ -46,7 +46,7 @@ func (h *SettingHandler) Update(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusBadRequest, err.Error())
 	}
 
-	settings, err := h.settingService.Update(c.Context(), userID, req.Settings)
+	settings, err := h.settingService.Update(c.UserContext(), userID, req.Settings)
 	if err != nil {
 		if err == domain.ErrNotFound {
 			return response.Error(c, fiber.StatusNotFound, "not found")
