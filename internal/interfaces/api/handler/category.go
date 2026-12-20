@@ -31,7 +31,7 @@ func (h *CategoryHandler) Create(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusBadRequest, err.Error())
 	}
 
-	category, err := h.categoryService.Create(c.Context(), userID, req.Name, req.Type, req.Color, req.Icon)
+	category, err := h.categoryService.Create(c.UserContext(), userID, req.Name, req.Type, req.Color, req.Icon)
 	if err != nil {
 		return response.Error(c, fiber.StatusInternalServerError, "failed to create category")
 	}
@@ -43,7 +43,7 @@ func (h *CategoryHandler) GetByID(c *fiber.Ctx) error {
 	userID := middleware.GetUserID(c)
 	categoryID := c.Params("id")
 
-	category, err := h.categoryService.GetByID(c.Context(), userID, categoryID)
+	category, err := h.categoryService.GetByID(c.UserContext(), userID, categoryID)
 	if err != nil {
 		if err == domain.ErrNotFound {
 			return response.Error(c, fiber.StatusNotFound, "category not found")
@@ -57,7 +57,7 @@ func (h *CategoryHandler) GetByID(c *fiber.Ctx) error {
 func (h *CategoryHandler) GetAll(c *fiber.Ctx) error {
 	userID := middleware.GetUserID(c)
 
-	categories, err := h.categoryService.GetAll(c.Context(), userID)
+	categories, err := h.categoryService.GetAll(c.UserContext(), userID)
 	if err != nil {
 		return response.Error(c, fiber.StatusInternalServerError, "failed to get categories")
 	}
@@ -82,7 +82,7 @@ func (h *CategoryHandler) Update(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusBadRequest, err.Error())
 	}
 
-	category, err := h.categoryService.Update(c.Context(), userID, categoryID, req.Name, req.Type, req.Color, req.Icon)
+	category, err := h.categoryService.Update(c.UserContext(), userID, categoryID, req.Name, req.Type, req.Color, req.Icon)
 	if err != nil {
 		if err == domain.ErrNotFound {
 			return response.Error(c, fiber.StatusNotFound, "category not found")
@@ -97,7 +97,7 @@ func (h *CategoryHandler) Delete(c *fiber.Ctx) error {
 	userID := middleware.GetUserID(c)
 	categoryID := c.Params("id")
 
-	if err := h.categoryService.Delete(c.Context(), userID, categoryID); err != nil {
+	if err := h.categoryService.Delete(c.UserContext(), userID, categoryID); err != nil {
 		if err == domain.ErrNotFound {
 			return response.Error(c, fiber.StatusNotFound, "category not found")
 		}

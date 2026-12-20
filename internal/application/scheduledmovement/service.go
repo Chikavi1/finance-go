@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/agnathor/finances-go/internal/domain"
+	"github.com/agnathor/finances-go/internal/observability"
 )
 
 type Service interface {
@@ -74,7 +75,14 @@ func (s *service) Delete(ctx context.Context, userID, id string) error {
 	return s.movementRepo.Delete(ctx, id)
 }
 
-func (s *service) GenerateDue(ctx context.Context, userID string, today time.Time) ([]*domain.Transaction, error) {
+func (s *service) GenerateDue(ctx context.Context, userID string, today time.Time) (_ []*domain.Transaction, resultErr error) {
+	ctx, span := observability.StartOperation(ctx, "scheduled_movement.generate_due")
+	defer func() {
+		if resultErr != nil {
+			observability.RecordFailure(span, "scheduled_movement_generate_failed")
+		}
+		span.End()
+	}()
 	due, err := s.movementRepo.GetDueByUserID(ctx, userID, today)
 	if err != nil {
 		return nil, err

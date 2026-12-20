@@ -6,6 +6,7 @@ import (
 
 	"go.uber.org/zap"
 
+	"github.com/agnathor/finances-go/internal/observability"
 	"github.com/agnathor/finances-go/pkg/logger"
 )
 
@@ -18,17 +19,21 @@ func StartWorker(ctx context.Context, service Service, interval time.Duration, t
 	}
 
 	run := func() {
+		runCtx, span := observability.StartOperation(ctx, "reminder_notification.send_due")
+		defer span.End()
+		log := logger.ForContext(runCtx)
 		now := time.Now().In(loc)
 		log.Info("starting reminder notification worker tick",
 			zap.String("timestamp", now.Format(time.RFC3339)),
 			zap.String("timezone", loc.String()),
 		)
-		sent, err := service.SendDue(ctx, now)
+		sent, err := service.SendDue(runCtx, now)
 		if err != nil {
+			observability.RecordFailure(span, "reminder_notification_failed")
 			log.Warn("reminder notification worker tick failed",
 				zap.String("timestamp", now.Format(time.RFC3339)),
 				zap.String("timezone", loc.String()),
-				zap.Error(err),
+				zap.String("error.type", "reminder_notification_failed"),
 			)
 			return
 		}

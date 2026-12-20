@@ -43,7 +43,7 @@ func (h *DebtHandler) Create(c *fiber.Ctx) error {
 		dueDate = &t
 	}
 
-	debt, err := h.debtService.Create(c.Context(), userID, req.Name, req.TotalAmount, req.RemainingAmount, req.InterestRate, dueDate, domain.DebtStatus(req.Status), req.Notes)
+	debt, err := h.debtService.Create(c.UserContext(), userID, req.Name, req.TotalAmount, req.RemainingAmount, req.InterestRate, dueDate, domain.DebtStatus(req.Status), req.Notes)
 	if err != nil {
 		return response.Error(c, fiber.StatusInternalServerError, "failed to create debt")
 	}
@@ -55,7 +55,7 @@ func (h *DebtHandler) GetByID(c *fiber.Ctx) error {
 	userID := middleware.GetUserID(c)
 	debtID := c.Params("id")
 
-	debt, err := h.debtService.GetByID(c.Context(), userID, debtID)
+	debt, err := h.debtService.GetByID(c.UserContext(), userID, debtID)
 	if err != nil {
 		if err == domain.ErrNotFound {
 			return response.Error(c, fiber.StatusNotFound, "debt not found")
@@ -69,7 +69,7 @@ func (h *DebtHandler) GetByID(c *fiber.Ctx) error {
 func (h *DebtHandler) GetAll(c *fiber.Ctx) error {
 	userID := middleware.GetUserID(c)
 
-	debts, err := h.debtService.GetAll(c.Context(), userID)
+	debts, err := h.debtService.GetAll(c.UserContext(), userID)
 	if err != nil {
 		return response.Error(c, fiber.StatusInternalServerError, "failed to get debts")
 	}
@@ -103,7 +103,7 @@ func (h *DebtHandler) Update(c *fiber.Ctx) error {
 		dueDate = &t
 	}
 
-	debt, err := h.debtService.Update(c.Context(), userID, debtID, req.Name, req.TotalAmount, req.RemainingAmount, req.InterestRate, dueDate, domain.DebtStatus(req.Status), req.Notes)
+	debt, err := h.debtService.Update(c.UserContext(), userID, debtID, req.Name, req.TotalAmount, req.RemainingAmount, req.InterestRate, dueDate, domain.DebtStatus(req.Status), req.Notes)
 	if err != nil {
 		if err == domain.ErrNotFound {
 			return response.Error(c, fiber.StatusNotFound, "debt not found")
@@ -118,7 +118,7 @@ func (h *DebtHandler) Delete(c *fiber.Ctx) error {
 	userID := middleware.GetUserID(c)
 	debtID := c.Params("id")
 
-	if err := h.debtService.Delete(c.Context(), userID, debtID); err != nil {
+	if err := h.debtService.Delete(c.UserContext(), userID, debtID); err != nil {
 		if err == domain.ErrNotFound {
 			return response.Error(c, fiber.StatusNotFound, "debt not found")
 		}
@@ -134,7 +134,7 @@ func (h *DebtHandler) CreatePayment(c *fiber.Ctx) error {
 	userID := middleware.GetUserID(c)
 	debtID := c.Params("id")
 
-	_, err := h.debtService.GetByID(c.Context(), userID, debtID)
+	_, err := h.debtService.GetByID(c.UserContext(), userID, debtID)
 	if err != nil {
 		if err == domain.ErrNotFound {
 			return response.Error(c, fiber.StatusNotFound, "debt not found")
@@ -155,7 +155,7 @@ func (h *DebtHandler) CreatePayment(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusBadRequest, "invalid payment_date format, use YYYY-MM-DD")
 	}
 
-	payment, err := h.debtPaymentService.Create(c.Context(), debtID, req.Amount, paymentDate, req.Notes)
+	payment, err := h.debtPaymentService.Create(c.UserContext(), debtID, req.Amount, paymentDate, req.Notes)
 	if err != nil {
 		return response.Error(c, fiber.StatusInternalServerError, "failed to create debt payment")
 	}
@@ -166,7 +166,7 @@ func (h *DebtHandler) CreatePayment(c *fiber.Ctx) error {
 func (h *DebtHandler) GetPayments(c *fiber.Ctx) error {
 	debtID := c.Params("id")
 
-	payments, err := h.debtPaymentService.GetByDebtID(c.Context(), debtID)
+	payments, err := h.debtPaymentService.GetByDebtID(c.UserContext(), debtID)
 	if err != nil {
 		return response.Error(c, fiber.StatusInternalServerError, "failed to get debt payments")
 	}
@@ -182,7 +182,7 @@ func (h *DebtHandler) GetPayments(c *fiber.Ctx) error {
 func (h *DebtHandler) DeletePayment(c *fiber.Ctx) error {
 	paymentID := c.Params("paymentId")
 
-	if err := h.debtPaymentService.Delete(c.Context(), paymentID); err != nil {
+	if err := h.debtPaymentService.Delete(c.UserContext(), paymentID); err != nil {
 		if err == domain.ErrNotFound {
 			return response.Error(c, fiber.StatusNotFound, "debt payment not found")
 		}

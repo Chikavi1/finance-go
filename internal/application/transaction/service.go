@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/agnathor/finances-go/internal/domain"
+	"github.com/agnathor/finances-go/internal/observability"
 )
 
 type Service interface {
@@ -24,11 +25,17 @@ func NewService(transactionRepo domain.TransactionRepository) Service {
 }
 
 func (s *service) Create(ctx context.Context, userID string, tx *domain.Transaction) error {
+	ctx, span := observability.StartOperation(ctx, "transaction.create")
+	defer span.End()
 	tx.UserID = userID
 	if err := normalizeTransaction(tx); err != nil {
 		return err
 	}
-	return s.transactionRepo.Create(ctx, tx)
+	if err := s.transactionRepo.Create(ctx, tx); err != nil {
+		observability.RecordFailure(span, "transaction_create_failed")
+		return err
+	}
+	return nil
 }
 
 func (s *service) GetByID(ctx context.Context, userID, id string) (*domain.Transaction, error) {

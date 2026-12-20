@@ -24,7 +24,7 @@ func (h *HealthHandler) Check(c *fiber.Ctx) error {
 		"service": "finances-api",
 	}
 
-	ctx, cancel := context.WithTimeout(c.Context(), 3*time.Second)
+	ctx, cancel := context.WithTimeout(c.UserContext(), 3*time.Second)
 	defer cancel()
 
 	if err := h.db.Ping(ctx); err != nil {

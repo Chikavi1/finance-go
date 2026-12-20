@@ -29,7 +29,7 @@ func (h *ScheduledMovementHandler) Create(c *fiber.Ctx) error {
 		return nil
 	}
 
-	if err := h.scheduledMovementService.Create(c.Context(), userID, movement); err != nil {
+	if err := h.scheduledMovementService.Create(c.UserContext(), userID, movement); err != nil {
 		if errors.Is(err, domain.ErrValidation) {
 			return response.Error(c, fiber.StatusBadRequest, err.Error())
 		}
@@ -40,7 +40,7 @@ func (h *ScheduledMovementHandler) Create(c *fiber.Ctx) error {
 
 func (h *ScheduledMovementHandler) GetAll(c *fiber.Ctx) error {
 	userID := middleware.GetUserID(c)
-	movements, err := h.scheduledMovementService.GetAll(c.Context(), userID)
+	movements, err := h.scheduledMovementService.GetAll(c.UserContext(), userID)
 	if err != nil {
 		return response.Error(c, fiber.StatusInternalServerError, "failed to get scheduled movements")
 	}
@@ -54,7 +54,7 @@ func (h *ScheduledMovementHandler) GetAll(c *fiber.Ctx) error {
 
 func (h *ScheduledMovementHandler) GetByID(c *fiber.Ctx) error {
 	userID := middleware.GetUserID(c)
-	movement, err := h.scheduledMovementService.GetByID(c.Context(), userID, c.Params("id"))
+	movement, err := h.scheduledMovementService.GetByID(c.UserContext(), userID, c.Params("id"))
 	if err != nil {
 		if err == domain.ErrNotFound {
 			return response.Error(c, fiber.StatusNotFound, "scheduled movement not found")
@@ -71,7 +71,7 @@ func (h *ScheduledMovementHandler) Update(c *fiber.Ctx) error {
 		return nil
 	}
 
-	if err := h.scheduledMovementService.Update(c.Context(), userID, movement); err != nil {
+	if err := h.scheduledMovementService.Update(c.UserContext(), userID, movement); err != nil {
 		if err == domain.ErrNotFound {
 			return response.Error(c, fiber.StatusNotFound, "scheduled movement not found")
 		}
@@ -85,7 +85,7 @@ func (h *ScheduledMovementHandler) Update(c *fiber.Ctx) error {
 
 func (h *ScheduledMovementHandler) Delete(c *fiber.Ctx) error {
 	userID := middleware.GetUserID(c)
-	if err := h.scheduledMovementService.Delete(c.Context(), userID, c.Params("id")); err != nil {
+	if err := h.scheduledMovementService.Delete(c.UserContext(), userID, c.Params("id")); err != nil {
 		if err == domain.ErrNotFound {
 			return response.Error(c, fiber.StatusNotFound, "scheduled movement not found")
 		}
@@ -105,7 +105,7 @@ func (h *ScheduledMovementHandler) GenerateDue(c *fiber.Ctx) error {
 		today = parsed
 	}
 
-	transactions, err := h.scheduledMovementService.GenerateDue(c.Context(), userID, today)
+	transactions, err := h.scheduledMovementService.GenerateDue(c.UserContext(), userID, today)
 	if err != nil {
 		return response.Error(c, fiber.StatusInternalServerError, "failed to generate scheduled movements")
 	}

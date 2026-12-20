@@ -31,7 +31,7 @@ func (h *AccountHandler) Create(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusBadRequest, err.Error())
 	}
 
-	account, err := h.accountService.Create(c.Context(), userID, req.Name, req.Type, req.Currency, req.Balance, req.Color, req.Icon)
+	account, err := h.accountService.Create(c.UserContext(), userID, req.Name, req.Type, req.Currency, req.Balance, req.Color, req.Icon)
 	if err != nil {
 		return response.Error(c, fiber.StatusInternalServerError, "failed to create account")
 	}
@@ -43,7 +43,7 @@ func (h *AccountHandler) GetByID(c *fiber.Ctx) error {
 	userID := middleware.GetUserID(c)
 	accountID := c.Params("id")
 
-	account, err := h.accountService.GetByID(c.Context(), userID, accountID)
+	account, err := h.accountService.GetByID(c.UserContext(), userID, accountID)
 	if err != nil {
 		if err == domain.ErrNotFound {
 			return response.Error(c, fiber.StatusNotFound, "account not found")
@@ -57,7 +57,7 @@ func (h *AccountHandler) GetByID(c *fiber.Ctx) error {
 func (h *AccountHandler) GetAll(c *fiber.Ctx) error {
 	userID := middleware.GetUserID(c)
 
-	accounts, err := h.accountService.GetAll(c.Context(), userID)
+	accounts, err := h.accountService.GetAll(c.UserContext(), userID)
 	if err != nil {
 		return response.Error(c, fiber.StatusInternalServerError, "failed to get accounts")
 	}
@@ -82,7 +82,7 @@ func (h *AccountHandler) Update(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusBadRequest, err.Error())
 	}
 
-	account, err := h.accountService.Update(c.Context(), userID, accountID, req.Name, req.Type, req.Currency, req.Balance, req.Color, req.Icon, req.Archived)
+	account, err := h.accountService.Update(c.UserContext(), userID, accountID, req.Name, req.Type, req.Currency, req.Balance, req.Color, req.Icon, req.Archived)
 	if err != nil {
 		if err == domain.ErrNotFound {
 			return response.Error(c, fiber.StatusNotFound, "account not found")
@@ -97,7 +97,7 @@ func (h *AccountHandler) Delete(c *fiber.Ctx) error {
 	userID := middleware.GetUserID(c)
 	accountID := c.Params("id")
 
-	if err := h.accountService.Delete(c.Context(), userID, accountID); err != nil {
+	if err := h.accountService.Delete(c.UserContext(), userID, accountID); err != nil {
 		if err == domain.ErrNotFound {
 			return response.Error(c, fiber.StatusNotFound, "account not found")
 		}

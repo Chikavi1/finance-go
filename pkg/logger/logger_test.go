@@ -1,11 +1,16 @@
 package logger
 
 import (
+	"context"
 	"strings"
 	"testing"
 
+	"go.opentelemetry.io/otel/trace"
 	"go.uber.org/zap"
 	"go.uber.org/zap/zapcore"
+	"go.uber.org/zap/zaptest/observer"
+
+	"github.com/agnathor/finances-go/pkg/requestcontext"
 )
 
 func TestNewEncoderFormat(t *testing.T) {
@@ -35,5 +40,24 @@ func TestNewEncoderFormat(t *testing.T) {
 				t.Fatalf("JSON output = %v, want %v: %s", gotJSON, tt.wantJSON, encoded.String())
 			}
 		})
+	}
+}
+
+func TestForContextCorrelatesLogs(t *testing.T) {
+	core, recorded := observer.New(zapcore.InfoLevel)
+	previous := log
+	log = zap.New(core)
+	t.Cleanup(func() { log = previous })
+	span := trace.NewSpanContext(trace.SpanContextConfig{
+		TraceID: trace.TraceID{1}, SpanID: trace.SpanID{2}, TraceFlags: trace.FlagsSampled,
+	})
+	ctx := trace.ContextWithSpanContext(context.Background(), span)
+	ctx = requestcontext.WithRequestID(ctx, "request-id")
+	ctx = requestcontext.WithUserID(ctx, "user-id")
+	ForContext(ctx).Info("request completed")
+	entry := recorded.All()[0].ContextMap()
+	if entry["trace_id"] != span.TraceID().String() || entry["span_id"] != span.SpanID().String() ||
+		entry["request_id"] != "request-id" || entry["user.id"] != "user-id" {
+		t.Fatal("log is missing correlation fields")
 	}
 }

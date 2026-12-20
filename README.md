@@ -19,10 +19,14 @@ docker compose up -d --build
 ## Produccion
 
 `docker-compose.prod.yml` levanta solo la API. Configura un archivo privado
-`.env.production` en el servidor, fuera del control de versiones, con permisos
-restringidos. Debe incluir `APP_ENV=production`, `DATABASE_URL` para la base
-de datos externa y un `JWT_SECRET` seguro. Configura tambien el almacenamiento
-externo (`MINIO_*`), SMTP y las demas variables que utilice tu instalacion;
+`.env.prod` en el servidor, fuera del control de versiones, con permisos
+restringidos. Debe incluir `APP_ENV=production`, `DATABASE_HOST`, `DATABASE_PORT`,
+`DATABASE_USER`, `DATABASE_PASSWORD`, `DATABASE_NAME`, `DATABASE_SSLMODE` para
+la base de datos externa, `ENCRYPTION_KEY`, `CORS_ALLOWED_ORIGINS` y un
+`JWT_SECRET` seguro. La API construye su conexion
+con esos campos; ya no usa `DATABASE_URL`. Usa `DATABASE_SSLMODE=verify-full`
+cuando el servidor y sus certificados lo permitan. Configura tambien SMTP y
+las demas variables que utilice tu instalacion;
 revisa `.env.example` como referencia, sin usar sus credenciales de ejemplo.
 Las variables del archivo quedan disponibles en el entorno del contenedor y
 pueden ser leidas por quien tenga acceso administrativo a Docker.
@@ -34,6 +38,9 @@ docker compose -f docker-compose.prod.yml up -d --build
 Cambiar el Compose no detiene los contenedores de servicios anteriores. Antes
 de retirarlos, identifica los contenedores y volumenes en uso y verifica los
 respaldos; no elimines volumenes que puedan contener datos necesarios.
+
+La configuracion de trazas, metricas y logs esta documentada en
+[Observabilidad](docs/observability.md).
 
 ## Migraciones
 
@@ -48,6 +55,9 @@ Migrar con el target anterior (solo migraciones en `root`):
 ```bash
 make migrate-up-docker
 ```
+
+Los targets `make migrate-up` y `make migrate-down` usan la herramienta externa
+`migrate`, que requiere `DATABASE_URL` como variable del comando; la API no la usa.
 
 ## Seeder
 
@@ -103,37 +113,20 @@ docker run --rm --network finances-go_default -v "$PWD/migrations:/migrations" m
 Seeder en `postgres`:
 
 ```bash
-docker run --rm --network finances-go_default -v "$PWD:/app" -w /app -e DATABASE_URL="postgres://root:root@db:5432/postgres?sslmode=disable" -e DATABASE_HOST=db -e DATABASE_PORT=5432 -e DATABASE_USER=root -e DATABASE_PASSWORD=root -e DATABASE_NAME=postgres golang:1.26-alpine go run ./cmd/seed
+docker run --rm --network finances-go_default -v "$PWD:/app" -w /app -e DATABASE_HOST=db -e DATABASE_PORT=5432 -e DATABASE_USER=root -e DATABASE_PASSWORD=root -e DATABASE_NAME=postgres -e DATABASE_SSLMODE=disable golang:1.26-alpine go run ./cmd/seed
 ```
 
 Seeder en `root`:
 
 ```bash
-docker run --rm --network finances-go_default -v "$PWD:/app" -w /app -e DATABASE_URL="postgres://root:root@db:5432/root?sslmode=disable" -e DATABASE_HOST=db -e DATABASE_PORT=5432 -e DATABASE_USER=root -e DATABASE_PASSWORD=root -e DATABASE_NAME=root golang:1.26-alpine go run ./cmd/seed
+docker run --rm --network finances-go_default -v "$PWD:/app" -w /app -e DATABASE_HOST=db -e DATABASE_PORT=5432 -e DATABASE_USER=root -e DATABASE_PASSWORD=root -e DATABASE_NAME=root -e DATABASE_SSLMODE=disable golang:1.26-alpine go run ./cmd/seed
 ```
 
-## Producción
-
-Configura `DATABASE_URL` con la conexión al PostgreSQL compartido. El host de
-la URL debe ser accesible desde el contenedor de la API. Si PostgreSQL requiere
-TLS, incluye el `sslmode` correspondiente en la URL.
-
-```bash
-docker compose --env-file .env.prod -f docker-compose.prod.yml up -d --build
-```
-
-Guarda la URL en `.env.prod` o expórtala antes de ejecutar Compose.
-Las tablas de la aplicación deben estar disponibles en el esquema que resuelve
-esa conexión. En producción, `DATABASE_AUTO_MIGRATE` es `false` por defecto y
-el esquema se administra por separado. En local, Compose sigue levantando
-PostgreSQL y la API ejecuta las migraciones al arrancar.
-
-En una instalación existente, revisa los contenedores del proyecto Compose.
-Los servicios retirados del archivo pueden quedar activos tras actualizar.
-
-La funcionalidad de adjuntos fue retirada del producto. La migración `000013`
-elimina la tabla de adjuntos porque no hay un proveedor de almacenamiento
-privado configurado.
+Las migraciones automáticas están desactivadas por defecto en producción;
+el esquema se administra por separado. Existen dos migraciones `000013`, por
+lo que deben revisarse y resolverse antes de ejecutarlas. Una elimina datos
+de adjuntos y otra columnas de saldo: verifica respaldos y el estado real de
+la base antes de proceder. La funcionalidad de adjuntos fue retirada.
 
 ## Servidor MCP de Finai
 
@@ -189,9 +182,10 @@ pierde la conexión antes de mostrar el resultado, consulta los movimientos
 antes de volver a enviarla.
 ### Seguridad de datos y MCP remoto
 
-La API cifra los campos financieros de transacciones y saldos de cuentas con AES-256-GCM. Configure `ENCRYPTION_KEY` con 32 bytes codificados en base64 (o 64 caracteres hexadecimales) y conserve una copia fuera del repositorio. Perder esta clave hace imposible recuperar los datos; para restaurar un respaldo, configure la misma clave antes de iniciar la API. La migración `000012` agrega columnas de ciphertext y, al arrancar, cifra los registros existentes dentro de una transacción y neutraliza los valores heredados.
+La API cifra campos financieros de transacciones con AES-256-GCM. Configure `ENCRYPTION_KEY` con 32 bytes codificados en base64 (o 64 caracteres hexadecimales) y conserve una copia fuera del repositorio. Perder esta clave hace imposible recuperar los datos; para restaurar un respaldo, configure la misma clave antes de iniciar la API. La migración `000012` agrega columnas de ciphertext y, cuando se habilitan las migraciones automáticas, el arranque cifra los registros existentes dentro de una transacción y neutraliza los valores heredados.
 
 ```bash
+# Solo para una instalación nueva, nunca para sustituir una clave existente:
 export ENCRYPTION_KEY="$(openssl rand -base64 32)"
 go test ./...
 go run ./cmd/api

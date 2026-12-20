@@ -46,7 +46,7 @@ func (h *GoalHandler) Create(c *fiber.Ctx) error {
 		targetDate = &t
 	}
 
-	goal, err := h.goalService.Create(c.Context(), userID, req.Name, req.TargetAmount, req.CurrentAmount, targetDate, req.Icon, req.Color)
+	goal, err := h.goalService.Create(c.UserContext(), userID, req.Name, req.TargetAmount, req.CurrentAmount, targetDate, req.Icon, req.Color)
 	if err != nil {
 		return response.Error(c, fiber.StatusInternalServerError, "failed to create goal")
 	}
@@ -58,7 +58,7 @@ func (h *GoalHandler) GetByID(c *fiber.Ctx) error {
 	userID := middleware.GetUserID(c)
 	goalID := c.Params("id")
 
-	goal, err := h.goalService.GetByID(c.Context(), userID, goalID)
+	goal, err := h.goalService.GetByID(c.UserContext(), userID, goalID)
 	if err != nil {
 		if err == domain.ErrNotFound {
 			return response.Error(c, fiber.StatusNotFound, "goal not found")
@@ -72,7 +72,7 @@ func (h *GoalHandler) GetByID(c *fiber.Ctx) error {
 func (h *GoalHandler) GetAll(c *fiber.Ctx) error {
 	userID := middleware.GetUserID(c)
 
-	goals, err := h.goalService.GetAll(c.Context(), userID)
+	goals, err := h.goalService.GetAll(c.UserContext(), userID)
 	if err != nil {
 		return response.Error(c, fiber.StatusInternalServerError, "failed to get goals")
 	}
@@ -106,7 +106,7 @@ func (h *GoalHandler) Update(c *fiber.Ctx) error {
 		targetDate = &t
 	}
 
-	goal, err := h.goalService.Update(c.Context(), userID, goalID, req.Name, req.TargetAmount, req.CurrentAmount, targetDate, req.Icon, req.Color)
+	goal, err := h.goalService.Update(c.UserContext(), userID, goalID, req.Name, req.TargetAmount, req.CurrentAmount, targetDate, req.Icon, req.Color)
 	if err != nil {
 		if err == domain.ErrNotFound {
 			return response.Error(c, fiber.StatusNotFound, "goal not found")
@@ -121,7 +121,7 @@ func (h *GoalHandler) Delete(c *fiber.Ctx) error {
 	userID := middleware.GetUserID(c)
 	goalID := c.Params("id")
 
-	if err := h.goalService.Delete(c.Context(), userID, goalID); err != nil {
+	if err := h.goalService.Delete(c.UserContext(), userID, goalID); err != nil {
 		if err == domain.ErrNotFound {
 			return response.Error(c, fiber.StatusNotFound, "goal not found")
 		}
@@ -137,7 +137,7 @@ func (h *GoalHandler) CreateContribution(c *fiber.Ctx) error {
 	userID := middleware.GetUserID(c)
 	goalID := c.Params("id")
 
-	_, err := h.goalService.GetByID(c.Context(), userID, goalID)
+	_, err := h.goalService.GetByID(c.UserContext(), userID, goalID)
 	if err != nil {
 		if err == domain.ErrNotFound {
 			return response.Error(c, fiber.StatusNotFound, "goal not found")
@@ -158,7 +158,7 @@ func (h *GoalHandler) CreateContribution(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusBadRequest, "invalid contribution_date format, use YYYY-MM-DD")
 	}
 
-	contribution, err := h.goalContributionService.Create(c.Context(), goalID, req.Amount, contributionDate, req.Notes)
+	contribution, err := h.goalContributionService.Create(c.UserContext(), goalID, req.Amount, contributionDate, req.Notes)
 	if err != nil {
 		return response.Error(c, fiber.StatusInternalServerError, "failed to create contribution")
 	}
@@ -170,7 +170,7 @@ func (h *GoalHandler) GetContributions(c *fiber.Ctx) error {
 	userID := middleware.GetUserID(c)
 	goalID := c.Params("id")
 
-	_, err := h.goalService.GetByID(c.Context(), userID, goalID)
+	_, err := h.goalService.GetByID(c.UserContext(), userID, goalID)
 	if err != nil {
 		if err == domain.ErrNotFound {
 			return response.Error(c, fiber.StatusNotFound, "goal not found")
@@ -178,7 +178,7 @@ func (h *GoalHandler) GetContributions(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusInternalServerError, "failed to verify goal ownership")
 	}
 
-	contributions, err := h.goalContributionService.GetByGoalID(c.Context(), goalID)
+	contributions, err := h.goalContributionService.GetByGoalID(c.UserContext(), goalID)
 	if err != nil {
 		return response.Error(c, fiber.StatusInternalServerError, "failed to get contributions")
 	}
@@ -195,7 +195,7 @@ func (h *GoalHandler) DeleteContribution(c *fiber.Ctx) error {
 	userID := middleware.GetUserID(c)
 	goalID := c.Params("id")
 
-	_, err := h.goalService.GetByID(c.Context(), userID, goalID)
+	_, err := h.goalService.GetByID(c.UserContext(), userID, goalID)
 	if err != nil {
 		if err == domain.ErrNotFound {
 			return response.Error(c, fiber.StatusNotFound, "goal not found")
@@ -204,7 +204,7 @@ func (h *GoalHandler) DeleteContribution(c *fiber.Ctx) error {
 	}
 
 	contributionID := c.Params("contributionId")
-	if err := h.goalContributionService.Delete(c.Context(), contributionID); err != nil {
+	if err := h.goalContributionService.Delete(c.UserContext(), contributionID); err != nil {
 		return response.Error(c, fiber.StatusInternalServerError, "failed to delete contribution")
 	}
 

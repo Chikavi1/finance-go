@@ -50,7 +50,7 @@ func (h *TransactionHandler) Create(c *fiber.Ctx) error {
 		Tags:        req.Tags,
 	}
 
-	if err := h.transactionService.Create(c.Context(), userID, tx); err != nil {
+	if err := h.transactionService.Create(c.UserContext(), userID, tx); err != nil {
 		if errors.Is(err, domain.ErrValidation) {
 			return response.Error(c, fiber.StatusBadRequest, err.Error())
 		}
@@ -64,7 +64,7 @@ func (h *TransactionHandler) GetByID(c *fiber.Ctx) error {
 	userID := middleware.GetUserID(c)
 	id := c.Params("id")
 
-	tx, err := h.transactionService.GetByID(c.Context(), userID, id)
+	tx, err := h.transactionService.GetByID(c.UserContext(), userID, id)
 	if err != nil {
 		if err == domain.ErrNotFound {
 			return response.Error(c, fiber.StatusNotFound, "transaction not found")
@@ -103,7 +103,7 @@ func (h *TransactionHandler) GetAll(c *fiber.Ctx) error {
 		}
 	}
 
-	transactions, err := h.transactionService.GetAll(c.Context(), userID, filter)
+	transactions, err := h.transactionService.GetAll(c.UserContext(), userID, filter)
 	if err != nil {
 		return response.Error(c, fiber.StatusInternalServerError, "failed to get transactions")
 	}
@@ -146,7 +146,7 @@ func (h *TransactionHandler) Update(c *fiber.Ctx) error {
 		Tags:        req.Tags,
 	}
 
-	if err := h.transactionService.Update(c.Context(), userID, tx); err != nil {
+	if err := h.transactionService.Update(c.UserContext(), userID, tx); err != nil {
 		if err == domain.ErrNotFound {
 			return response.Error(c, fiber.StatusNotFound, "transaction not found")
 		}
@@ -163,7 +163,7 @@ func (h *TransactionHandler) Delete(c *fiber.Ctx) error {
 	userID := middleware.GetUserID(c)
 	id := c.Params("id")
 
-	if err := h.transactionService.Delete(c.Context(), userID, id); err != nil {
+	if err := h.transactionService.Delete(c.UserContext(), userID, id); err != nil {
 		if err == domain.ErrNotFound {
 			return response.Error(c, fiber.StatusNotFound, "transaction not found")
 		}
