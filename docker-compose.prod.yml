@@ -1,3 +1,4 @@
+
 services:
   api:
     image: ghcr.io/chikavi1/finance-go:${IMAGE_TAG:-latest}
@@ -12,8 +13,17 @@ services:
       - .env.prod
 
     networks:
-      - default
       - postgres
+      - coolify
+
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=coolify"
+      - "traefik.http.routers.finance-go.rule=Host(`finai-api.parroteer.app`)"
+      - "traefik.http.routers.finance-go.entrypoints=https"
+      - "traefik.http.routers.finance-go.tls=true"
+      - "traefik.http.routers.finance-go.tls.certresolver=letsencrypt"
+      - "traefik.http.services.finance-go.loadbalancer.server.port=8080"
 
     restart: unless-stopped
 
@@ -21,3 +31,7 @@ networks:
   postgres:
     external: true
     name: postgres18_default
+
+  coolify:
+    external: true
+    name: coolify
