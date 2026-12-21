@@ -30,8 +30,9 @@ las demas variables que utilice tu instalacion;
 revisa `.env.example` como referencia, sin usar sus credenciales de ejemplo.
 Las variables del archivo quedan disponibles en el entorno del contenedor y
 pueden ser leidas por quien tenga acceso administrativo a Docker.
-La API escucha en `127.0.0.1:8080` del VPS; el proxy local debe dirigirle
-las solicitudes HTTPS.
+La API escucha en `127.0.0.1:8081` del VPS; un proxy instalado en el host puede
+dirigirle las solicitudes HTTPS. Un proxy en otro contenedor necesita una red
+Docker compartida para alcanzar la API; su `127.0.0.1` no es el del host.
 
 ```bash
 docker compose -f docker-compose.prod.yml up -d --build
