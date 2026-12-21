@@ -15,6 +15,7 @@ services:
     networks:
       - postgres
       - coolify
+      - observability
 
     labels:
       - "traefik.enable=true"
@@ -35,3 +36,7 @@ networks:
   coolify:
     external: true
     name: coolify
+
+  observability:
+    external: true
+    name: observability
