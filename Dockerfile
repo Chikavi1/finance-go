@@ -18,9 +18,9 @@ RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 \
 # =========================
 # Runtime stage
 # =========================
-FROM alpine:3.21
+FROM alpine:3.25
 
-RUN apk add --no-cache \
+RUN apk upgrade --no-cache && apk add --no-cache \
     ca-certificates \
     tzdata \
     wget
