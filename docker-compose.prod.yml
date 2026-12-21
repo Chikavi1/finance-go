@@ -11,4 +11,13 @@ services:
     env_file:
       - .env.prod
 
+    networks:
+      - default
+      - postgres
+
     restart: unless-stopped
+
+networks:
+  postgres:
+    external: true
+    name: postgres18_default

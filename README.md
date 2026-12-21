@@ -30,6 +30,9 @@ las demas variables que utilice tu instalacion;
 revisa `.env.example` como referencia, sin usar sus credenciales de ejemplo.
 Las variables del archivo quedan disponibles en el entorno del contenedor y
 pueden ser leidas por quien tenga acceso administrativo a Docker.
+Para conectar con `DATABASE_HOST=postgres18`, la API se une a la red Docker
+externa existente `postgres18_default`. La red debe existir antes del despliegue;
+Compose no crea ni modifica el contenedor PostgreSQL.
 La API escucha en `127.0.0.1:8081` del VPS; un proxy instalado en el host puede
 dirigirle las solicitudes HTTPS. Un proxy en otro contenedor necesita una red
 Docker compartida para alcanzar la API; su `127.0.0.1` no es el del host.
