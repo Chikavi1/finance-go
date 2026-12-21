@@ -30,6 +30,8 @@ las demas variables que utilice tu instalacion;
 revisa `.env.example` como referencia, sin usar sus credenciales de ejemplo.
 Las variables del archivo quedan disponibles en el entorno del contenedor y
 pueden ser leidas por quien tenga acceso administrativo a Docker.
+La API escucha en `127.0.0.1:8080` del VPS; el proxy local debe dirigirle
+las solicitudes HTTPS.
 
 ```bash
 docker compose -f docker-compose.prod.yml up -d --build
@@ -41,6 +43,39 @@ respaldos; no elimines volumenes que puedan contener datos necesarios.
 
 La configuracion de trazas, metricas y logs esta documentada en
 [Observabilidad](docs/observability.md).
+
+### Despliegue automatico
+
+El workflow [Deploy Finance Go](.github/workflows/deploy.yml) analiza los
+cambios con Gitleaks y Trivy. En pushes a `master` o ejecuciones manuales desde
+esa rama, construye la imagen, la analiza y solo publica en GHCR y despliega
+si todos los controles pasan. Trivy bloquea vulnerabilidades `HIGH` o
+`CRITICAL`, incluso si no tienen correccion disponible. Los PR hacia `master`
+o `development` ejecutan los controles de secretos y dependencias sin
+desplegar. Gitleaks revisa el historial completo en cada ejecucion, incluidos
+los cambios incorporados por commits de merge. Los hallazgos historicos tambien
+bloquean el despliegue.
+
+Configura estos secretos en el environment `production` de GitHub:
+
+- `VPS_HOST`, `VPS_USER` y `VPS_SSH_KEY`: conexion SSH con una clave dedicada.
+- `VPS_SSH_FINGERPRINT`: huella SHA256 de la clave publica del servidor SSH,
+  obtenida y verificada por un canal de confianza.
+- `VPS_PORT`: puerto SSH; si se omite se usa 22.
+
+Instala en el VPS Docker y Docker Compose compatible con `up --wait`. El usuario
+SSH debe poder usar Docker y escribir en `/opt/finance-go`, donde debe existir
+el archivo privado `.env.prod` con permisos restrictivos. Configura la
+`ENCRYPTION_KEY` original antes de desplegar una base con datos cifrados: no
+la sustituyas por una nueva. Revisa tambien las migraciones indicadas abajo;
+el workflow no las ejecuta de forma independiente.
+
+El workflow copia solo `docker-compose.prod.yml` al VPS, sustituyendo ese
+archivo; no copia ni modifica `.env.prod`. Publica las etiquetas `latest` y
+el SHA del commit, y despliega esta ultima. Si el paquete GHCR es privado, el
+usuario que ejecuta Docker en el VPS debe autenticarse previamente con acceso
+de solo lectura al paquete. El workflow no elimina contenedores huerfanos ni
+realiza rollback automatico si falla el arranque.
 
 ## Migraciones
 
