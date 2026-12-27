@@ -151,9 +151,46 @@ jobs:
           envs: IMAGE_TAG
           version: 1.8.2
           script: |
-            set -eu
-            cd /opt/finance-go
-            test -f .env.prod
-            docker compose -f docker-compose.prod.yml pull api
-            docker compose -f docker-compose.prod.yml up -d --no-build --wait --wait-timeout 120 api
-            docker compose -f docker-compose.prod.yml ps
+            set -u
+
+            run_step() {
+              step_name="$1"
+              shift
+              echo ""
+              echo ">>> $step_name"
+              if "$@"; then
+                echo "OK: $step_name"
+              else
+                step_status=$?
+                echo "ERROR: $step_name (exit code $step_status)" >&2
+                exit "$step_status"
+              fi
+            }
+
+            check_env_file() {
+              if [ -f .env.prod ]; then
+                echo "Found /opt/finance-go/.env.prod"
+              else
+                echo "ERROR: /opt/finance-go/.env.prod does not exist" >&2
+                return 1
+              fi
+            }
+
+            run_step "Change directory to /opt/finance-go" cd /opt/finance-go
+            run_step "Check production env file" check_env_file
+            run_step "Validate Docker Compose configuration" docker compose -f docker-compose.prod.yml config -q
+            run_step "Pull api image (tag $IMAGE_TAG)" docker compose -f docker-compose.prod.yml pull api
+
+            echo ""
+            echo ">>> Start api and wait for health (timeout: 120s)"
+            if docker compose -f docker-compose.prod.yml up -d --no-build --wait --wait-timeout 120 api; then
+              echo "OK: Start api and wait for health"
+            else
+              step_status=$?
+              echo "ERROR: Start api and wait for health (exit code $step_status)" >&2
+              echo "Container status for diagnosis:" >&2
+              docker compose -f docker-compose.prod.yml ps -a >&2 || true
+              exit "$step_status"
+            fi
+
+            run_step "Show final container status" docker compose -f docker-compose.prod.yml ps -a
