@@ -35,7 +35,11 @@ func (s *service) Create(ctx context.Context, userID string, movement *domain.Sc
 	if err := normalizeScheduledMovement(movement); err != nil {
 		return err
 	}
-	return s.movementRepo.Create(ctx, movement)
+	if err := s.movementRepo.Create(ctx, movement); err != nil {
+		return err
+	}
+	observability.LogMovement(ctx, userID, movement.ID, movement.Type, "scheduled_movement.created", "scheduled")
+	return nil
 }
 
 func (s *service) GetByID(ctx context.Context, userID, id string) (*domain.ScheduledMovement, error) {
@@ -65,14 +69,23 @@ func (s *service) Update(ctx context.Context, userID string, movement *domain.Sc
 	if err := normalizeScheduledMovement(movement); err != nil {
 		return err
 	}
-	return s.movementRepo.Update(ctx, movement)
+	if err := s.movementRepo.Update(ctx, movement); err != nil {
+		return err
+	}
+	observability.LogMovement(ctx, userID, movement.ID, movement.Type, "scheduled_movement.updated", "scheduled")
+	return nil
 }
 
 func (s *service) Delete(ctx context.Context, userID, id string) error {
-	if _, err := s.GetByID(ctx, userID, id); err != nil {
+	movement, err := s.GetByID(ctx, userID, id)
+	if err != nil {
 		return err
 	}
-	return s.movementRepo.Delete(ctx, id)
+	if err := s.movementRepo.Delete(ctx, id); err != nil {
+		return err
+	}
+	observability.LogMovement(ctx, userID, movement.ID, movement.Type, "scheduled_movement.deleted", "scheduled")
+	return nil
 }
 
 func (s *service) GenerateDue(ctx context.Context, userID string, today time.Time) (_ []*domain.Transaction, resultErr error) {
@@ -105,6 +118,7 @@ func (s *service) GenerateDue(ctx context.Context, userID string, today time.Tim
 			if err := s.transactionRepo.Create(ctx, tx); err != nil {
 				return nil, fmt.Errorf("failed to create scheduled transaction: %w", err)
 			}
+			observability.LogMovement(ctx, userID, tx.ID, tx.Type, "transaction.created", "scheduled")
 			created = append(created, tx)
 
 			lastRun := runDate

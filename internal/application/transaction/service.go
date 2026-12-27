@@ -35,6 +35,7 @@ func (s *service) Create(ctx context.Context, userID string, tx *domain.Transact
 		observability.RecordFailure(span, "transaction_create_failed")
 		return err
 	}
+	observability.LogMovement(ctx, userID, tx.ID, tx.Type, "transaction.created", "manual")
 	return nil
 }
 
@@ -65,7 +66,11 @@ func (s *service) Update(ctx context.Context, userID string, tx *domain.Transact
 	if err := normalizeTransaction(tx); err != nil {
 		return err
 	}
-	return s.transactionRepo.Update(ctx, tx)
+	if err := s.transactionRepo.Update(ctx, tx); err != nil {
+		return err
+	}
+	observability.LogMovement(ctx, userID, tx.ID, tx.Type, "transaction.updated", "manual")
+	return nil
 }
 
 func (s *service) Delete(ctx context.Context, userID, id string) error {
@@ -76,7 +81,11 @@ func (s *service) Delete(ctx context.Context, userID, id string) error {
 	if existing.UserID != userID {
 		return domain.ErrNotFound
 	}
-	return s.transactionRepo.Delete(ctx, id)
+	if err := s.transactionRepo.Delete(ctx, id); err != nil {
+		return err
+	}
+	observability.LogMovement(ctx, userID, existing.ID, existing.Type, "transaction.deleted", "manual")
+	return nil
 }
 
 func normalizeTransaction(tx *domain.Transaction) error {

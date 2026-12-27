@@ -32,18 +32,10 @@ func NewService(reminderRepo domain.ReminderRepository, emailSender domain.Email
 
 func (s *service) SendDue(ctx context.Context, today time.Time) (int, error) {
 	log := logger.ForContext(ctx)
-	log.Info("checking due reminder notifications",
-		zap.String("timestamp", today.Format(time.RFC3339)),
-		zap.String("date", today.Format("2006-01-02")),
-		zap.String("time", today.Format("15:04")),
-	)
-
 	reminders, err := s.reminderRepo.GetDueForNotification(ctx, today)
 	if err != nil {
 		return 0, err
 	}
-
-	log.Info("due reminder notifications fetched", zap.Int("count", len(reminders)))
 
 	sent := 0
 	for _, reminder := range reminders {
@@ -67,20 +59,15 @@ func (s *service) SendDue(ctx context.Context, today time.Time) (int, error) {
 			Body:    buildReminderBody(reminder),
 		}
 
-		log.Info("sending reminder notification email",
-			zap.String("reminder_id", reminder.ID),
-			zap.String("user.id", reminder.UserID),
-			zap.String("recipient_source", recipientSource),
-		)
-
 		if err := s.emailSender.Send(ctx, message); err != nil {
+			log.Warn("No se pudo enviar la notificación de recordatorio",
+				zap.String("event.name", "reminder_notification.send_failed"),
+				zap.String("reminder_id", reminder.ID),
+				zap.String("user.id", reminder.UserID),
+				zap.String("error.type", "email_send_failed"),
+			)
 			return sent, err
 		}
-
-		log.Info("reminder notification email accepted by sender",
-			zap.String("reminder_id", reminder.ID),
-			zap.String("user.id", reminder.UserID),
-		)
 
 		if err := s.reminderRepo.MarkNotificationSent(ctx, reminder.ID, today); err != nil {
 			log.Warn("failed to mark reminder notification as sent",
@@ -90,18 +77,14 @@ func (s *service) SendDue(ctx context.Context, today time.Time) (int, error) {
 			)
 			continue
 		}
-		log.Info("reminder notification marked as sent",
+		log.Info("Notificación de recordatorio enviada",
+			zap.String("event.name", "reminder_notification.sent"),
 			zap.String("reminder_id", reminder.ID),
 			zap.String("user.id", reminder.UserID),
-			zap.String("sent_at", today.Format(time.RFC3339)),
+			zap.String("recipient_source", recipientSource),
 		)
 		sent++
 	}
-
-	log.Info("finished reminder notification run",
-		zap.Int("due_count", len(reminders)),
-		zap.Int("sent_count", sent),
-	)
 
 	return sent, nil
 }

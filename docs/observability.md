@@ -123,6 +123,44 @@ en otro caso se genera uno nuevo y se devuelve en `X-Request-ID`. Se excluyen
 `/health`, `/api/v1/health` y `/metrics`. Solo se propaga Trace Context:
 Baggage no se habilita por defecto porque podria contener datos sensibles.
 
+## Eventos de movimientos y recordatorios
+
+Cada creacion, actualizacion o eliminacion exitosa de un movimiento o movimiento
+programado genera un evento de negocio. Los movimientos generados desde una
+programacion tambien generan `transaction.created`. Los eventos llevan:
+
+- `event.name`: `transaction.created`, `transaction.updated`,
+  `transaction.deleted`, `scheduled_movement.created`,
+  `scheduled_movement.updated` o `scheduled_movement.deleted`.
+- `user.id`: UUID del usuario autenticado; no se registra su nombre ni correo.
+- `movement.id`: identificador del movimiento o de la programacion.
+- `movement.type`: `income` (ingreso), `expense` (gasto), `transfer`
+  (transferencia), `informational` (informativo), o `unknown`.
+- `movement.source`: `manual` para movimientos solicitados por el usuario o
+  `scheduled` para programaciones y movimientos generados por ellas.
+- `event.outcome`: `success`. No se emiten eventos de exito si falla la escritura;
+  las peticiones fallidas mantienen sus logs HTTP y trazas habituales.
+
+No se incluyen importes, descripciones, notas, nombres de cuentas, correos ni
+cuerpos. Se usa una lista explicita de campos, no el objeto completo. Los logs
+son telemetria operativa, no una auditoria transaccional garantizada: pueden
+perderse y no deben utilizarse como registro contable.
+
+El worker de recordatorios no emite logs informativos cuando no hay trabajo;
+con `LOG_LEVEL=debug` se ven sus ciclos. Como el valor predeterminado de la API
+es `debug`, configurar `LOG_LEVEL=info` en produccion para evitar ese ruido y
+conservar los eventos de negocio. Una notificacion completada produce un
+solo evento `reminder_notification.sent` con `user.id` y `reminder_id`. Los
+problemas siguen generando advertencias sin contenido del correo o del
+recordatorio. Los mensajes HTTP siguen siendo independientes de los eventos de
+negocio para diagnosticar las peticiones.
+
+En OpenObserve, buscar `event_name` y agregar columnas como `user_id`,
+`movement_type`, `movement_source` y `movement_id` si el colector normaliza los
+puntos a guiones bajos; los nombres exactos dependen de su configuracion. Los
+registros historicos no cambian: los nuevos eventos aparecen despues del
+despliegue y de que se realicen las operaciones.
+
 ## Metricas
 
 - `http.server.requests`, `http.server.errors`,

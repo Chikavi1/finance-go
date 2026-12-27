@@ -23,11 +23,8 @@ func StartWorker(ctx context.Context, service Service, interval time.Duration, t
 		defer span.End()
 		log := logger.ForContext(runCtx)
 		now := time.Now().In(loc)
-		log.Info("starting reminder notification worker tick",
-			zap.String("timestamp", now.Format(time.RFC3339)),
-			zap.String("timezone", loc.String()),
-		)
-		sent, err := service.SendDue(runCtx, now)
+		log.Debug("starting reminder notification worker tick", zap.String("timezone", loc.String()))
+		_, err := service.SendDue(runCtx, now)
 		if err != nil {
 			observability.RecordFailure(span, "reminder_notification_failed")
 			log.Warn("reminder notification worker tick failed",
@@ -37,11 +34,7 @@ func StartWorker(ctx context.Context, service Service, interval time.Duration, t
 			)
 			return
 		}
-		log.Info("finished reminder notification worker tick",
-			zap.String("timestamp", now.Format(time.RFC3339)),
-			zap.String("timezone", loc.String()),
-			zap.Int("sent_count", sent),
-		)
+		log.Debug("finished reminder notification worker tick")
 	}
 
 	run()
