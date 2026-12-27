@@ -51,11 +51,12 @@ La configuracion de trazas, metricas y logs esta documentada en
 ### Despliegue automatico
 
 El workflow [Deploy Finance Go](.github/workflows/deploy.yml) analiza los
-cambios con Gitleaks y Trivy. En pushes a `master` o ejecuciones manuales desde
-esa rama, construye la imagen, la analiza y solo publica en GHCR y despliega
-si todos los controles pasan. Trivy bloquea vulnerabilidades `HIGH` o
-`CRITICAL`, incluso si no tienen correccion disponible. Los PR hacia `master`
-o `development` ejecutan los controles de secretos y dependencias sin
+cambios con Gitleaks y Trivy. En pushes a `main` o `master`, o ejecuciones
+manuales desde esas ramas, construye la imagen, la analiza y solo publica en GHCR
+y despliega si todos los controles pasan. Ambas ramas despliegan a la misma
+produccion; coordina su uso para evitar desplegar una version anterior. Trivy
+bloquea vulnerabilidades `HIGH` o `CRITICAL`, incluso si no tienen correccion
+disponible. Los PR hacia `main`, `master` o `development` ejecutan los controles de secretos y dependencias sin
 desplegar. Gitleaks revisa el historial completo en cada ejecucion, incluidos
 los cambios incorporados por commits de merge. Los hallazgos historicos tambien
 bloquean el despliegue.
