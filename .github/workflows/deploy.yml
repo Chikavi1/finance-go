@@ -134,7 +134,7 @@ jobs:
           port: ${{ secrets.VPS_PORT || '22' }}
           fingerprint: ${{ secrets.VPS_SSH_FINGERPRINT }}
           source: docker-compose.prod.yml
-          target: /opt/finance-go/
+          target: /opt/apps/finance-go/
           overwrite: true
           version: 1.8.0
 
@@ -169,14 +169,14 @@ jobs:
 
             check_env_file() {
               if [ -f .env.prod ]; then
-                echo "Found /opt/finance-go/.env.prod"
+                echo "Found /opt/apps/finance-go/.env.prod"
               else
-                echo "ERROR: /opt/finance-go/.env.prod does not exist" >&2
+                echo "ERROR: /opt/apps/finance-go/.env.prod does not exist" >&2
                 return 1
               fi
             }
 
-            run_step "Change directory to /opt/finance-go" cd /opt/finance-go
+            run_step "Change directory to /opt/apps/finance-go" cd /opt/apps/finance-go
             run_step "Check production env file" check_env_file
             run_step "Validate Docker Compose configuration" docker compose -f docker-compose.prod.yml config -q
             run_step "Pull api image (tag $IMAGE_TAG)" docker compose -f docker-compose.prod.yml pull api
