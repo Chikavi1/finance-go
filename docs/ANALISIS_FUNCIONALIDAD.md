@@ -76,7 +76,7 @@ La recomendación es publicar primero una beta privada después de corregir los 
 | Metas | Funcional con decisión de producto pendiente | Ahorro reservado y pago/gasto ya se distinguen en UI, pero el modelo de contribución no guarda explícitamente ese tipo. |
 | Deudas | Funcional | Falta prueba de consistencia al borrar o editar pagos históricos. |
 | Presupuestos | Implementado | Requiere pruebas con meses, monedas y categorías sin movimientos. |
-| Recordatorios | Implementado | Requiere validar worker, Redis y notificaciones en producción. |
+| Recordatorios | Implementado | Requiere validar worker y notificaciones en producción. |
 | Programados | Implementado | Requiere idempotencia y monitoreo para no generar duplicados. |
 | Adjuntos | Retirado | Se eliminó la API y la tabla se elimina con la migración `000013`. |
 | MCP local | Funcional | Adecuado para OpenCode/Claude Code local con configuración segura. |
@@ -92,7 +92,6 @@ Además, producción tiene valores por defecto peligrosos:
 
 - `JWT_SECRET` usa `local-dev-secret-key-change-in-production` si no se configura.
 - `CORS_ALLOWED_ORIGINS` usa `*`.
-- Redis no tiene contraseña ni TLS en el Compose mostrado.
 
 Acción requerida:
 
@@ -181,14 +180,14 @@ El frontend usa `VITE_API_BASE_URL` y por defecto apunta a `http://localhost:808
 
 ### Correos y workers
 
-La recuperación de contraseña y las notificaciones dependen de SMTP y Redis. En producción hay que probar credenciales SMTP, SPF/DKIM/DMARC, conexión Redis, reinicios y reintentos del worker.
+La recuperación de contraseña y las notificaciones dependen de SMTP y PostgreSQL. En producción hay que probar credenciales SMTP, SPF/DKIM/DMARC, reinicios y reintentos del worker.
 
 ### Observabilidad y operación
 
 Faltan decisiones operativas explícitas para:
 
 - logs centralizados sin datos financieros descifrados;
-- alertas por errores 5xx, fallos de migración y Redis caído;
+- alertas por errores 5xx y fallos de migración;
 - backups automáticos de PostgreSQL;
 - política de retención;
 - monitoreo de salud de API, frontend y MCP;

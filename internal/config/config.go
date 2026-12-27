@@ -14,9 +14,7 @@ import (
 type Config struct {
 	Server        ServerConfig
 	Database      DatabaseConfig
-	Redis         RedisConfig
 	JWT           JWTConfig
-	Asynq         AsynqConfig
 	Email         EmailConfig
 	App           AppConfig
 	Telemetry     TelemetryConfig
@@ -40,23 +38,11 @@ type DatabaseConfig struct {
 	MinConns    int
 }
 
-type RedisConfig struct {
-	URL      string
-	Host     string
-	Port     string
-	Password string
-	DB       int
-}
-
 type JWTConfig struct {
 	Secret            string
 	AccessExpiration  time.Duration
 	RefreshExpiration time.Duration
 	ResetExpiration   time.Duration
-}
-
-type AsynqConfig struct {
-	RedisURL string
 }
 
 type EmailConfig struct {
@@ -118,17 +104,11 @@ func Load() (*Config, error) {
 	v.SetDefault("DATABASE_AUTO_MIGRATE", true)
 	v.SetDefault("DATABASE_MAX_CONNS", 25)
 	v.SetDefault("DATABASE_MIN_CONNS", 5)
-	v.SetDefault("REDIS_URL", "redis://localhost:6379/0")
-	v.SetDefault("REDIS_HOST", "localhost")
-	v.SetDefault("REDIS_PORT", "6379")
-	v.SetDefault("REDIS_PASSWORD", "")
-	v.SetDefault("REDIS_DB", 0)
 	v.SetDefault("JWT_SECRET", "change-this-to-a-secure-random-string-at-least-32-chars")
 	v.SetDefault("JWT_ACCESS_EXPIRATION", "15m")
 	v.SetDefault("JWT_REFRESH_EXPIRATION", "168h")
 	v.SetDefault("JWT_RESET_EXPIRATION", "30m")
 
-	v.SetDefault("ASYNC_REDIS_URL", "redis://localhost:6379/1")
 	v.SetDefault("SMTP_HOST", "")
 	v.SetDefault("SMTP_PORT", "587")
 	v.SetDefault("SMTP_USER", "")
@@ -223,21 +203,11 @@ func Load() (*Config, error) {
 			MaxConns:    v.GetInt("DATABASE_MAX_CONNS"),
 			MinConns:    v.GetInt("DATABASE_MIN_CONNS"),
 		},
-		Redis: RedisConfig{
-			URL:      v.GetString("REDIS_URL"),
-			Host:     v.GetString("REDIS_HOST"),
-			Port:     v.GetString("REDIS_PORT"),
-			Password: v.GetString("REDIS_PASSWORD"),
-			DB:       v.GetInt("REDIS_DB"),
-		},
 		JWT: JWTConfig{
 			Secret:            v.GetString("JWT_SECRET"),
 			AccessExpiration:  accessExp,
 			RefreshExpiration: refreshExp,
 			ResetExpiration:   resetExp,
-		},
-		Asynq: AsynqConfig{
-			RedisURL: v.GetString("ASYNC_REDIS_URL"),
 		},
 		Email: EmailConfig{
 			SMTPHost:                v.GetString("SMTP_HOST"),

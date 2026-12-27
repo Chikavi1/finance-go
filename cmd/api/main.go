@@ -14,7 +14,6 @@ import (
 	_ "github.com/agnathor/finances-go/docs"
 	reminderNotification "github.com/agnathor/finances-go/internal/application/remindernotification"
 	"github.com/agnathor/finances-go/internal/config"
-	"github.com/agnathor/finances-go/internal/infrastructure/cache"
 	"github.com/agnathor/finances-go/internal/infrastructure/database"
 	emailInfra "github.com/agnathor/finances-go/internal/infrastructure/email"
 	api "github.com/agnathor/finances-go/internal/interfaces/api"
@@ -77,14 +76,6 @@ func run() (runErr error) {
 		if err := database.BackfillEncryptedFinancialData(context.Background(), db, crypt); err != nil {
 			return fmt.Errorf("failed to encrypt existing financial data: %w", err)
 		}
-	}
-
-	rdb, err := cache.NewRedisClient(cfg.Redis)
-	if err != nil {
-		log.Warn("redis not available, continuing without cache", zap.Error(err))
-	}
-	if rdb != nil {
-		defer rdb.Close()
 	}
 
 	reminderRepo := database.NewReminderRepository(db)
