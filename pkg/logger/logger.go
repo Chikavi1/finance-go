@@ -12,12 +12,58 @@ import (
 )
 
 var log *zap.Logger
+var otelContextEnabled bool
+
+const otelContextKey = "otel.context"
+
+// stdoutCore keeps the context passed to the OTLP bridge out of JSON logs.
+type stdoutCore struct{ zapcore.Core }
+
+func withoutContext(fields []zapcore.Field) []zapcore.Field {
+	filtered := make([]zapcore.Field, 0, len(fields))
+	for _, field := range fields {
+		if field.Key != otelContextKey {
+			filtered = append(filtered, field)
+		}
+	}
+	return filtered
+}
+
+func (c stdoutCore) With(fields []zapcore.Field) zapcore.Core {
+	return stdoutCore{c.Core.With(withoutContext(fields))}
+}
+
+func (c stdoutCore) Check(entry zapcore.Entry, checked *zapcore.CheckedEntry) *zapcore.CheckedEntry {
+	if c.Enabled(entry.Level) {
+		return checked.AddCore(entry, c)
+	}
+	return checked
+}
+
+func (c stdoutCore) Write(entry zapcore.Entry, fields []zapcore.Field) error {
+	return c.Core.Write(entry, withoutContext(fields))
+}
+
+// AddOTelCore preserves stdout while adding an independent OTLP destination.
+// This must be called during startup before any goroutines use the logger.
+func AddOTelCore(otelCore zapcore.Core) {
+	base := Get()
+	filtered, err := zapcore.NewIncreaseLevelCore(otelCore, zap.LevelEnablerFunc(base.Core().Enabled))
+	if err != nil {
+		panic(err) // The new core accepts every Zap level; the filter can only increase it.
+	}
+	log = base.WithOptions(zap.WrapCore(func(core zapcore.Core) zapcore.Core {
+		return zapcore.NewTee(stdoutCore{core}, filtered)
+	}))
+	otelContextEnabled = true
+}
 
 func Init(level string) {
 	InitWithFormat(level, os.Getenv("LOG_FORMAT"), os.Getenv("APP_ENV"))
 }
 
 func InitWithFormat(level, format, environment string) {
+	otelContextEnabled = false
 	atomicLevel := zap.NewAtomicLevel()
 	switch level {
 	case "debug":
@@ -84,7 +130,10 @@ func SetResource(service, version, environment string) {
 }
 
 func ForContext(ctx context.Context) *zap.Logger {
-	fields := make([]zap.Field, 0, 4)
+	fields := make([]zap.Field, 0, 5)
+	if otelContextEnabled {
+		fields = append(fields, zap.Any(otelContextKey, ctx))
+	}
 	if span := trace.SpanContextFromContext(ctx); span.IsValid() {
 		fields = append(fields, zap.String("trace_id", span.TraceID().String()), zap.String("span_id", span.SpanID().String()))
 	}

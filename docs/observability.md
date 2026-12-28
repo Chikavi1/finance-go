@@ -22,13 +22,15 @@ registra la ruta normalizada, no la URL real. La API fuerza JSON; su `LOG_FORMAT
 no modifica este comportamiento. Para logs adicionales dentro de un servicio,
 usar `logger.ForContext(ctx)` en lugar de `logger.Get()`.
 
-Los logs **no se exportan por OTLP**. Para centralizarlos, configurar un agente
-que recoja stdout de Docker y envie los logs al backend. No configurar otra
-exportacion de esos mismos logs sin deduplicacion.
+Cuando `OTEL_LOGS_ENABLED=true`, la API tambien envia los logs mediante OTLP/HTTP
+al Collector externo, usando el mismo recurso que las trazas, incluido `project`.
+La salida a stdout se conserva para `docker logs`. No recoger tambien ese stdout
+para enviarlo al mismo destino sin deduplicacion. La cola OTLP es limitada y no
+persiste: una interrupcion prolongada puede causar perdida de logs.
 
 ## Configuracion
 
-La instrumentacion esta instalada pero la exportacion de trazas y metricas
+La instrumentacion esta instalada pero la exportacion de trazas, metricas y logs
 esta desactivada por defecto para no cambiar el despliegue existente. Configurar
 el Collector antes de activarla en `.env.prod`. Nunca guardar secretos en
 atributos de recursos.
@@ -46,6 +48,8 @@ atributos de recursos.
 | `OTEL_EXPORTER_OTLP_TIMEOUT` | `10000` | Timeout de exportacion en milisegundos. |
 | `OTEL_TRACES_ENABLED` | `false` | Activa el proveedor y exportador de trazas. |
 | `OTEL_METRICS_ENABLED` | `false` | Activa metricas OTLP y del runtime de Go. |
+| `OTEL_LOGS_ENABLED` | `false` | Envia tambien los logs al Collector por OTLP/HTTP. |
+| `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT` | `http://localhost:4318/v1/logs` | URL completa OTLP/HTTP para logs. |
 | `OTEL_TRACES_SAMPLER` | `parentbased_traceidratio` | Admite `always_on`, `always_off`, `traceidratio`, `parentbased_traceidratio`, `parentbased_always_on`, `parentbased_always_off`. |
 | `OTEL_TRACES_SAMPLER_ARG` | `0.1` | Proporcion entre 0 y 1 para los samplers de proporcion. |
 | `OTEL_METRICS_EXPORT_INTERVAL` | `60000` | Intervalo de exportacion en milisegundos. |
@@ -58,6 +62,9 @@ Ejemplo para un Collector accesible mediante DNS en una red privada Docker:
 ```dotenv
 OTEL_TRACES_ENABLED=true
 OTEL_METRICS_ENABLED=true
+OTEL_LOGS_ENABLED=true
+OTEL_EXPORTER_OTLP_LOGS_ENDPOINT=http://otel-collector:4318/v1/logs
+OTEL_RESOURCE_ATTRIBUTES=project=finai
 OTEL_EXPORTER_OTLP_ENDPOINT=otel-collector:4317
 OTEL_EXPORTER_OTLP_PROTOCOL=grpc
 OTEL_EXPORTER_OTLP_INSECURE=false
@@ -70,8 +77,9 @@ el nombre configurado. Si la instalacion usa gRPC sin TLS dentro de una red
 privada confiable, configurar explicitamente `OTEL_EXPORTER_OTLP_INSECURE=true`.
 La red privada por si sola no cifra el trafico.
 
-Produccion sigue teniendo solo la API: el Collector se administra por separado.
-Como ejemplo, un archivo Compose adicional puede unir la API a una red existente:
+El Collector se administra por separado. El Compose de produccion ya conecta la
+API a la red externa `observability`. En otros entornos, como ejemplo, un archivo
+Compose adicional puede unir la API a una red existente:
 
 ```yaml
 services:
@@ -85,8 +93,8 @@ networks:
     name: observability_net
 ```
 
-La red y el Collector deben existir, estar conectados y permitir OTLP/gRPC por
-el puerto configurado. Aplicar el archivo adicional con `docker compose -f
+La red y el Collector deben existir, estar conectados y permitir OTLP/gRPC para
+trazas y metricas, y OTLP/HTTP para logs, por los puertos configurados. Aplicar el archivo adicional con `docker compose -f
 docker-compose.prod.yml -f <archivo-adicional> up -d --build`. No publicar el
 puerto del Collector a Internet solo para conectar la API.
 
@@ -114,6 +122,16 @@ span `Error` y un `error.type` generico; los errores esperados de negocio no
 se convierten automaticamente en fallos de infraestructura. Se emite un solo
 log por peticion; los spans relacionados pueden reflejar el mismo fallo en
 distintos niveles.
+
+Cuando una validacion falla, la traza HTTP y el log de la peticion incluyen
+`failure.reason=validation_failed` y `validation.failures`, por ejemplo
+`["email:email", "password:min=8"]`. Se registran solo los nombres de campos,
+las reglas y, para reglas numericas, sus limites; nunca los valores enviados.
+Un cuerpo que no se puede interpretar produce `failure.reason=invalid_request_body`.
+La respuesta de validacion tambien omite los valores rechazados. Estos detalles
+solo estan disponibles para peticiones posteriores al despliegue. La entrega de
+logs depende del exportador OTLP y del Collector externo; una traza presente
+no demuestra que los logs esten llegando.
 
 La instrumentacion no captura cuerpos, cookies, cabeceras, JWT, parametros de
 consulta, SQL, argumentos SQL, correos ni contenido de recordatorios. Las

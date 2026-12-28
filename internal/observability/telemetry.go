@@ -7,12 +7,15 @@ import (
 	"net/url"
 	"strings"
 
+	"go.opentelemetry.io/contrib/bridges/otelzap"
 	"go.opentelemetry.io/contrib/instrumentation/runtime"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploghttp"
 	"go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetricgrpc"
 	"go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc"
 	"go.opentelemetry.io/otel/propagation"
+	sdklog "go.opentelemetry.io/otel/sdk/log"
 	"go.opentelemetry.io/otel/sdk/metric"
 	"go.opentelemetry.io/otel/sdk/resource"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
@@ -25,6 +28,7 @@ import (
 type Providers struct {
 	traces  *sdktrace.TracerProvider
 	metrics *metric.MeterProvider
+	logs    *sdklog.LoggerProvider
 }
 
 func Init(ctx context.Context, cfg config.TelemetryConfig) (*Providers, error) {
@@ -33,8 +37,10 @@ func Init(ctx context.Context, cfg config.TelemetryConfig) (*Providers, error) {
 		return nil, err
 	}
 	logger.SetResource(resourceString(res, "service.name"), resourceString(res, "service.version"), resourceString(res, "deployment.environment"))
+	// Keep exporter errors on stdout only to avoid recursively exporting failures.
+	errorLogger := logger.Get()
 	otel.SetErrorHandler(otel.ErrorHandlerFunc(func(err error) {
-		logger.Get().Error("telemetry export failed", zap.Error(err))
+		errorLogger.Error("telemetry export failed", zap.Error(err))
 	}))
 	otel.SetTextMapPropagator(propagation.TraceContext{})
 
@@ -83,6 +89,14 @@ func Init(ctx context.Context, cfg config.TelemetryConfig) (*Providers, error) {
 			return nil, errors.Join(fmt.Errorf("initialize runtime metrics: %w", err), p.Shutdown(ctx))
 		}
 	}
+	if cfg.LogsEnabled {
+		exporter, err := otlploghttp.New(ctx, otlploghttp.WithEndpointURL(cfg.LogsEndpoint), otlploghttp.WithTimeout(cfg.ExportTimeout))
+		if err != nil {
+			return nil, errors.Join(fmt.Errorf("initialize log exporter: %w", err), p.Shutdown(ctx))
+		}
+		p.logs = sdklog.NewLoggerProvider(sdklog.WithResource(res), sdklog.WithProcessor(sdklog.NewBatchProcessor(exporter)))
+		logger.AddOTelCore(otelzap.NewCore("finances/log", otelzap.WithLoggerProvider(p.logs)))
+	}
 	if p.traces != nil {
 		otel.SetTracerProvider(p.traces)
 	}
@@ -94,6 +108,9 @@ func Init(ctx context.Context, cfg config.TelemetryConfig) (*Providers, error) {
 
 func (p *Providers) Shutdown(ctx context.Context) error {
 	var errs []error
+	if p.logs != nil {
+		errs = append(errs, p.logs.Shutdown(ctx))
+	}
 	if p.metrics != nil {
 		errs = append(errs, p.metrics.Shutdown(ctx))
 	}

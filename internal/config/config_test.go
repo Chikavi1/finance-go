@@ -51,6 +51,20 @@ func TestProductionMCPDoesNotRequireDatabaseOrEncryptionKey(t *testing.T) {
 	}
 }
 
+func TestLogsEndpointConfiguration(t *testing.T) {
+	t.Chdir(t.TempDir())
+	t.Setenv("OTEL_LOGS_ENABLED", "true")
+	t.Setenv("OTEL_EXPORTER_OTLP_LOGS_ENDPOINT", "http://otel-collector:4318/v1/logs")
+	cfg, err := Load()
+	if err != nil || !cfg.Telemetry.LogsEnabled || cfg.Telemetry.LogsEndpoint != "http://otel-collector:4318/v1/logs" {
+		t.Fatalf("logs configuration not loaded: %+v, %v", cfg, err)
+	}
+	t.Setenv("OTEL_EXPORTER_OTLP_LOGS_ENDPOINT", "otel-collector:4318")
+	if _, err := Load(); err == nil {
+		t.Fatal("expected invalid logs URL to fail")
+	}
+}
+
 func TestTelemetryConfigurationRejectsInvalidValues(t *testing.T) {
 	t.Chdir(t.TempDir())
 	t.Setenv("APP_ENV", "development")
@@ -61,6 +75,7 @@ func TestTelemetryConfigurationRejectsInvalidValues(t *testing.T) {
 		{"OTEL_TRACES_SAMPLER_ARG", "1.5"},
 		{"OTEL_EXPORTER_OTLP_PROTOCOL", "http"},
 		{"OTEL_TRACES_ENABLED", "not-a-boolean"},
+		{"OTEL_LOGS_ENABLED", "not-a-boolean"},
 		{"OTEL_METRICS_EXPORT_INTERVAL", "-1"},
 	} {
 		t.Run(tc.key, func(t *testing.T) {

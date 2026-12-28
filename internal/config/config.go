@@ -3,6 +3,7 @@ package config
 import (
 	"fmt"
 	"net"
+	"net/url"
 	"os"
 	"strconv"
 	"strings"
@@ -74,6 +75,8 @@ type TelemetryConfig struct {
 	Insecure           bool
 	TracingEnabled     bool
 	MetricsEnabled     bool
+	LogsEnabled        bool
+	LogsEndpoint       string
 	Sampler            string
 	SamplingRatio      float64
 	ExportTimeout      time.Duration
@@ -130,6 +133,8 @@ func Load() (*Config, error) {
 	v.SetDefault("OTEL_EXPORTER_OTLP_INSECURE", false)
 	v.SetDefault("OTEL_TRACES_ENABLED", false)
 	v.SetDefault("OTEL_METRICS_ENABLED", false)
+	v.SetDefault("OTEL_LOGS_ENABLED", false)
+	v.SetDefault("OTEL_EXPORTER_OTLP_LOGS_ENDPOINT", "http://localhost:4318/v1/logs")
 	v.SetDefault("OTEL_TRACES_SAMPLER", "parentbased_traceidratio")
 	v.SetDefault("OTEL_TRACES_SAMPLER_ARG", "0.1")
 	v.SetDefault("OTEL_EXPORTER_OTLP_TIMEOUT", "10000")
@@ -270,6 +275,7 @@ func loadTelemetry(v *viper.Viper) (TelemetryConfig, error) {
 		Environment:        v.GetString("APP_ENV"),
 		Endpoint:           v.GetString("OTEL_EXPORTER_OTLP_ENDPOINT"),
 		Protocol:           v.GetString("OTEL_EXPORTER_OTLP_PROTOCOL"),
+		LogsEndpoint:       v.GetString("OTEL_EXPORTER_OTLP_LOGS_ENDPOINT"),
 		Sampler:            v.GetString("OTEL_TRACES_SAMPLER"),
 	}
 	var err error
@@ -281,6 +287,15 @@ func loadTelemetry(v *viper.Viper) (TelemetryConfig, error) {
 	}
 	if cfg.MetricsEnabled, err = boolValue("OTEL_METRICS_ENABLED"); err != nil {
 		return cfg, err
+	}
+	if cfg.LogsEnabled, err = boolValue("OTEL_LOGS_ENABLED"); err != nil {
+		return cfg, err
+	}
+	if cfg.LogsEnabled {
+		u, err := url.Parse(cfg.LogsEndpoint)
+		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
+			return cfg, fmt.Errorf("OTEL_EXPORTER_OTLP_LOGS_ENDPOINT must be an HTTP(S) URL without credentials, query, or fragment")
+		}
 	}
 	if cfg.ServiceName == "" || cfg.Protocol != "grpc" {
 		return cfg, fmt.Errorf("OTEL_SERVICE_NAME must not be empty and OTEL_EXPORTER_OTLP_PROTOCOL must be grpc")

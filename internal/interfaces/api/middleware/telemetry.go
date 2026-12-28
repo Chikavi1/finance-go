@@ -17,6 +17,7 @@ import (
 	"go.opentelemetry.io/otel/trace"
 	"go.uber.org/zap"
 
+	"github.com/agnathor/finances-go/internal/interfaces/api/validator"
 	"github.com/agnathor/finances-go/pkg/logger"
 	"github.com/agnathor/finances-go/pkg/requestcontext"
 )
@@ -94,6 +95,14 @@ func RequestTelemetry() (fiber.Handler, error) {
 			zap.String("url.path", route),
 			zap.Int("http.response.status_code", status),
 			zap.Duration("duration", elapsed),
+		}
+		if reason, ok := c.Locals(validator.TelemetryReason).(string); ok {
+			span.SetAttributes(attribute.String("failure.reason", reason))
+			fields = append(fields, zap.String("failure.reason", reason))
+		}
+		if validationFailures, ok := c.Locals(validator.TelemetryFailures).([]string); ok {
+			span.SetAttributes(attribute.StringSlice("validation.failures", validationFailures))
+			fields = append(fields, zap.Strings("validation.failures", validationFailures))
 		}
 		log := logger.ForContext(c.UserContext())
 		switch {
